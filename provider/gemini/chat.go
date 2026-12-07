@@ -293,7 +293,7 @@ func (m *chatModel) DoGenerate(ctx context.Context, opts spec.CallOptions) (*spe
 	respBody, respHdr, reqRaw, err := m.provider.client.DoJSON(
 		ctx, "gemini", m.modelID,
 		http.MethodPost, endpoint,
-		payload, authHdr, opts.Headers,
+		payload, authHdr, httpx.SessionHeaders(m.provider.client, m.provider.cfg.sessionHeader, m.provider.cfg.sessionID, opts), opts.Headers,
 	)
 	if err != nil {
 		return nil, err
@@ -419,7 +419,7 @@ func (m *chatModel) DoStream(ctx context.Context, opts spec.CallOptions) (*spec.
 	resp, reqRaw, err := m.provider.client.DoStream(
 		ctx, "gemini", m.modelID,
 		http.MethodPost, endpoint,
-		payload, authHdr, opts.Headers,
+		payload, authHdr, httpx.SessionHeaders(m.provider.client, m.provider.cfg.sessionHeader, m.provider.cfg.sessionID, opts), opts.Headers,
 	)
 	if err != nil {
 		return nil, err

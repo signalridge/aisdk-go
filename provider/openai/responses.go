@@ -271,7 +271,7 @@ func (m *responsesModel) DoGenerate(ctx context.Context, opts spec.CallOptions) 
 	respBody, respHdr, reqRaw, err := m.provider.client.DoJSON(
 		ctx, "openai.responses", m.modelID,
 		http.MethodPost, m.provider.client.URL("/responses"),
-		payload, authHdr, opts.Headers,
+		payload, authHdr, httpx.SessionHeaders(m.provider.client, m.provider.cfg.sessionHeader, m.provider.cfg.sessionID, opts), opts.Headers,
 	)
 	if err != nil {
 		return nil, err
@@ -383,7 +383,7 @@ func (m *responsesModel) DoStream(ctx context.Context, opts spec.CallOptions) (*
 	resp, reqRaw, err := m.provider.client.DoStream(
 		ctx, "openai.responses", m.modelID,
 		http.MethodPost, m.provider.client.URL("/responses"),
-		payload, authHdr, opts.Headers,
+		payload, authHdr, httpx.SessionHeaders(m.provider.client, m.provider.cfg.sessionHeader, m.provider.cfg.sessionID, opts), opts.Headers,
 	)
 	if err != nil {
 		return nil, err

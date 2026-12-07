@@ -30,6 +30,8 @@ type config struct {
 	allowCrossOriginRedirects bool
 	maxStreamLineBytes        int
 	useLegacyResponseSchema   bool
+	sessionHeader             string
+	sessionID                 string
 }
 
 func WithAPIKey(key string) Option               { return func(c *config) { c.apiKey = key } }
@@ -37,6 +39,8 @@ func WithTokenSource(ts spec.TokenSource) Option { return func(c *config) { c.to
 func WithBaseURL(url string) Option              { return func(c *config) { c.baseURL = url } }
 func WithUserAgent(ua string) Option             { return func(c *config) { c.userAgent = ua } }
 func WithHTTPClient(hc *http.Client) Option      { return func(c *config) { c.httpClient = hc } }
+func WithSessionHeader(header string) Option     { return func(c *config) { c.sessionHeader = header } }
+func WithSessionID(id string) Option             { return func(c *config) { c.sessionID = id } }
 func WithRequestHook(hook spec.RequestHook) Option {
 	return func(c *config) { c.requestHook = hook }
 }

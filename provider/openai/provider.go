@@ -30,6 +30,8 @@ type config struct {
 	allowCrossOriginRedirects bool
 	maxStreamLineBytes        int
 	useResponses              bool
+	sessionHeader             string
+	sessionID                 string
 }
 
 func WithAPIKey(key string) Option               { return func(c *config) { c.apiKey = key } }
@@ -39,6 +41,8 @@ func WithUserAgent(ua string) Option             { return func(c *config) { c.us
 func WithOrganization(org string) Option         { return func(c *config) { c.organization = org } }
 func WithProject(project string) Option          { return func(c *config) { c.project = project } }
 func WithHTTPClient(hc *http.Client) Option      { return func(c *config) { c.httpClient = hc } }
+func WithSessionHeader(header string) Option     { return func(c *config) { c.sessionHeader = header } }
+func WithSessionID(id string) Option             { return func(c *config) { c.sessionID = id } }
 func WithRequestHook(hook spec.RequestHook) Option {
 	return func(c *config) { c.requestHook = hook }
 }
@@ -170,6 +174,8 @@ func (p *Provider) Chat(modelID string) spec.LanguageModel {
 		Client:             p.client,
 		IncludeStreamUsage: true,
 		MaxTokensField:     "max_completion_tokens",
+		SessionHeader:      p.cfg.sessionHeader,
+		DefaultSessionID:   p.cfg.sessionID,
 		AuthHeaders:        p.authHeaders,
 		Capabilities: spec.ModelCapabilities{
 			NativeJSONSchema: true,

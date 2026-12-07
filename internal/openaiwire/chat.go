@@ -15,7 +15,6 @@ import (
 	"github.com/signalridge/aisdk-go/internal/httpx"
 	"github.com/signalridge/aisdk-go/internal/schema"
 	"github.com/signalridge/aisdk-go/internal/sse"
-	"github.com/signalridge/aisdk-go/internal/uuidv7"
 	"github.com/signalridge/aisdk-go/spec"
 )
 
@@ -62,29 +61,7 @@ func (m *ChatModel) authHeaders(ctx context.Context) (map[string]string, error) 
 }
 
 func (m *ChatModel) sessionHeaders(opts spec.CallOptions) map[string]string {
-	if m.cfg.SessionHeader == "" {
-		return nil
-	}
-	// Respect explicit caller header (per-call or provider default).
-	for k := range opts.Headers {
-		if strings.EqualFold(k, m.cfg.SessionHeader) {
-			return nil
-		}
-	}
-	if m.cfg.Client.HasHeader(m.cfg.SessionHeader) {
-		return nil
-	}
-	id := opts.SessionID
-	if id == "" {
-		id = m.cfg.DefaultSessionID
-	}
-	if id == "" {
-		id = opts.CallID
-	}
-	if id == "" {
-		id = uuidv7.New()
-	}
-	return map[string]string{m.cfg.SessionHeader: id}
+	return httpx.SessionHeaders(m.cfg.Client, m.cfg.SessionHeader, m.cfg.DefaultSessionID, opts)
 }
 
 func (m *ChatModel) buildRequest(opts spec.CallOptions, stream bool) (map[string]any, []spec.Warning, error) {
