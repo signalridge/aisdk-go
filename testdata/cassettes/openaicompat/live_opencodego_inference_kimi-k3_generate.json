@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": "Reply with exactly the single word: PONG",
+              "role": "user"
+            }
+          ],
+          "model": "kimi-k3"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=19, upstream;dur=2076, total;dur=2095"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "kimi-k3"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"kimi-k3\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"PONG\",\"reasoning_content\":\"Kimi needs to respond exactly with the single word PONG. Make sure no extra.\"}}],\"usage\":{\"prompt_tokens\":97,\"completion_tokens\":33,\"total_tokens\":130,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":18},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.000786,\"allowance\":0.003144,\"tokens\":{\"input\":97,\"output\":33,\"reasoning\":18,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

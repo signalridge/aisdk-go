@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": "Count from 1 to 5 separated by commas.",
+              "role": "user"
+            }
+          ],
+          "model": "glm-5.3",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": [
+            "no-cache"
+          ],
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "text/event-stream"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=14, upstream;dur=4560, total;dur=4574"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "glm-5.3"
+          ]
+        },
+        "body": "data: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\"The\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" user wants me to count from\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" 1 to 5,\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" separated by commas. This is\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" a very\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" simple request. The\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" answer would\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" be: 1, \"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\"2, 3, \"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\"4, 5\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"content\":\"1, 2, \"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"content\":\"3, 4, \"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"content\":\"5\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"delta\":{}}],\"usage\":{\"prompt_tokens\":23,\"completion_tokens\":58,\"total_tokens\":81,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":43},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.0002874,\"allowance\":0.00008622,\"tokens\":{\"input\":23,\"output\":58,\"reasoning\":43,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}\n\ndata: [DONE]\n\n"
+      }
+    }
+  ]
+}

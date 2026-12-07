@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 4096,
+          "messages": [
+            {
+              "content": "Return the capital city of Japan.",
+              "role": "user"
+            }
+          ],
+          "model": "minimax-m3.1-flash",
+          "response_format": {
+            "json_schema": {
+              "name": "response",
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "city": {
+                    "description": "Capital city name",
+                    "type": "string"
+                  },
+                  "country": {
+                    "description": "Country name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city",
+                  "country"
+                ],
+                "type": "object"
+              },
+              "strict": true
+            },
+            "type": "json_schema"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=8, upstream;dur=505, total;dur=519"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "minimax-m3.1-flash"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"minimax-m3.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"Tokyo\",\"reasoning_content\":\"The user asks for the capital city of Japan. Simple factual question. Answer: Tokyo.\"}}],\"usage\":{\"prompt_tokens\":222,\"completion_tokens\":22,\"total_tokens\":244,\"prompt_tokens_details\":{\"cached_tokens\":128},\"completion_tokens_details\":{\"reasoning_tokens\":20},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00002922,\"allowance\":0.00008766,\"tokens\":{\"input\":94,\"output\":22,\"reasoning\":20,\"cache_read\":128,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

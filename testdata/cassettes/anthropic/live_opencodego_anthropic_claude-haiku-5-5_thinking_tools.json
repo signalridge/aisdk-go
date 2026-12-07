@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/anthropic/v1/messages",
+        "headers": {
+          "Anthropic-Version": [
+            "2023-06-01"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": [
+                {
+                  "text": "A rectangle has perimeter 44 and its length is 4 more than its width. Work out its integer length and width first, then call multiply_numbers with them and report the area.",
+                  "type": "text"
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "model": "claude-haiku-5-5",
+          "output_config": {
+            "effort": "high"
+          },
+          "system": [
+            {
+              "text": "Solve the geometry puzzle carefully to find the two integers, then always call multiply_numbers to compute their product.",
+              "type": "text"
+            }
+          ],
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "tools": [
+            {
+              "description": "Multiply two integers a and b and return their exact product.",
+              "input_schema": {
+                "properties": {
+                  "a": {
+                    "type": "integer"
+                  },
+                  "b": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "a",
+                  "b"
+                ],
+                "type": "object"
+              },
+              "name": "multiply_numbers"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=23, upstream;dur=1350, total;dur=1373"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "claude-haiku-5-5"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"type\":\"message\",\"role\":\"assistant\",\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"model\":\"claude-haiku-5-5\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The perimeter is 44, so L + W = 22, and since L = W + 4, W works out to 9 and L to 13. Next I'll call multiply_numbers with 13 and 9 in one go.\\n\\n\",\"signature\":\"CAQShgYKEAgUGAI4AUIIdGhpbmtpbmcSDF0QFw+KMqGHjPNkRhoMrJr2GqdTRk/tzdCjIjBhGYeNfh64JK/LjnrjXz5GWf/Ngc37YwQDd/HMGHqJ+bgIE+4UPvoaaABpuCbivDgqowU0NWuGva6zfpoHRKPTiCRqABM7qMY6i2jdaM9udqw5tcwlUDRTxDp6PLW+Yt08DdpMB/rGBuCe8BA6gbyOf0mQk+LnVGkFU4GYL+Xkbck05TdMAP3yjuQ6uHv+LbDO0XMX8JExCDMNAVM9x8pRmfaFpK9fLjeOvf7m1Y1efdFW0B8tnYOJkKbFaa7D5nnZ7iIcikv64vLyWuyWGGc2rvVf7FrhF6+908re3qyDtGhnrJ8jdeP4kZqoWFEUDDch0Dad6RKkR4ADrKCYjjJFMcjYBXjCkAHU1pB273DigLmwcsMdLYUvpV68kh59IefQNUFY3wnwlSuWTaLHdPvahDiSpfRiI5VQ9Ydh+q6gyQpNCzD011DYkCGS2n9dBanTtZtBEU3VxNYVvVm/RGRP3N7r/hNjUeWEWNaLA/r2VlFkQczBwFM0mR5ZbpKM6C6Ln7R7CaB4xPGa7WaEL7znEiS5TilH1K9U3Ogjai16LlZlYijs4b4CdV6nv7TG0tCj6VSzDxHccXiFHfeE4OEiUnYb6qNsbNQMcKCnwla8urW4n6UuojgDjDJim8iYlCDxSIHFpCOFFAVbfjQ6Yy5SMBbJMgzGdgLLSB5JHHqW5fsBSy0BhZqrvwBoELJ8eDoLmeQsVz+I+AdtSc1TLEH4rXfmw1+fCjQrOFniRJmcbNhINlHEShPtS09rPsL8V1fuQAOfAOWW5lgdZkd7GUNTIbploA1XUj44dW/tyLERMri7h6YsbLcjV/xjQ9j2yLtw+fTn0W5wIeiXVxJApP+oJy4kz+7xIWDJStcz3NvMUqxcfbH9FOIcxPEjqf32NsoQkqEl3QTPQC8Tunypfla+VHzvQhwjf8oCnkyK2sji1r5SemmMSZL6688cRUX0X5fm6NmopzIYAQ==\"},{\"type\":\"tool_use\",\"id\":\"toolu_014AoYpf1V2XgXN7j7pWvN3c\",\"name\":\"multiply_numbers\",\"input\":{\"a\":13,\"b\":9},\"caller\":{\"type\":\"direct\"}}],\"usage\":{\"input_tokens\":483,\"output_tokens\":142,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens_details\":{\"thinking_tokens\":69},\"cache_creation\":{\"ephemeral_1h_input_tokens\":0,\"ephemeral_5m_input_tokens\":0},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.0001193,\"allowance\":0.0004772,\"tokens\":{\"input\":483,\"output\":142,\"reasoning\":69,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/anthropic/v1/messages",
+        "headers": {
+          "Anthropic-Version": [
+            "2023-06-01"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": [
+                {
+                  "text": "A rectangle has perimeter 44 and its length is 4 more than its width. Work out its integer length and width first, then call multiply_numbers with them and report the area.",
+                  "type": "text"
+                }
+              ],
+              "role": "user"
+            },
+            {
+              "content": [
+                {
+                  "signature": "CAQShgYKEAgUGAI4AUIIdGhpbmtpbmcSDF0QFw+KMqGHjPNkRhoMrJr2GqdTRk/tzdCjIjBhGYeNfh64JK/LjnrjXz5GWf/Ngc37YwQDd/HMGHqJ+bgIE+4UPvoaaABpuCbivDgqowU0NWuGva6zfpoHRKPTiCRqABM7qMY6i2jdaM9udqw5tcwlUDRTxDp6PLW+Yt08DdpMB/rGBuCe8BA6gbyOf0mQk+LnVGkFU4GYL+Xkbck05TdMAP3yjuQ6uHv+LbDO0XMX8JExCDMNAVM9x8pRmfaFpK9fLjeOvf7m1Y1efdFW0B8tnYOJkKbFaa7D5nnZ7iIcikv64vLyWuyWGGc2rvVf7FrhF6+908re3qyDtGhnrJ8jdeP4kZqoWFEUDDch0Dad6RKkR4ADrKCYjjJFMcjYBXjCkAHU1pB273DigLmwcsMdLYUvpV68kh59IefQNUFY3wnwlSuWTaLHdPvahDiSpfRiI5VQ9Ydh+q6gyQpNCzD011DYkCGS2n9dBanTtZtBEU3VxNYVvVm/RGRP3N7r/hNjUeWEWNaLA/r2VlFkQczBwFM0mR5ZbpKM6C6Ln7R7CaB4xPGa7WaEL7znEiS5TilH1K9U3Ogjai16LlZlYijs4b4CdV6nv7TG0tCj6VSzDxHccXiFHfeE4OEiUnYb6qNsbNQMcKCnwla8urW4n6UuojgDjDJim8iYlCDxSIHFpCOFFAVbfjQ6Yy5SMBbJMgzGdgLLSB5JHHqW5fsBSy0BhZqrvwBoELJ8eDoLmeQsVz+I+AdtSc1TLEH4rXfmw1+fCjQrOFniRJmcbNhINlHEShPtS09rPsL8V1fuQAOfAOWW5lgdZkd7GUNTIbploA1XUj44dW/tyLERMri7h6YsbLcjV/xjQ9j2yLtw+fTn0W5wIeiXVxJApP+oJy4kz+7xIWDJStcz3NvMUqxcfbH9FOIcxPEjqf32NsoQkqEl3QTPQC8Tunypfla+VHzvQhwjf8oCnkyK2sji1r5SemmMSZL6688cRUX0X5fm6NmopzIYAQ==",
+                  "thinking": "The perimeter is 44, so L + W = 22, and since L = W + 4, W works out to 9 and L to 13. Next I'll call multiply_numbers with 13 and 9 in one go.\n\n",
+                  "type": "thinking"
+                },
+                {
+                  "id": "toolu_014AoYpf1V2XgXN7j7pWvN3c",
+                  "input": {
+                    "a": 13,
+                    "b": 9
+                  },
+                  "name": "multiply_numbers",
+                  "type": "tool_use"
+                }
+              ],
+              "role": "assistant"
+            },
+            {
+              "content": [
+                {
+                  "content": "{\"product\":117}",
+                  "tool_use_id": "toolu_014AoYpf1V2XgXN7j7pWvN3c",
+                  "type": "tool_result"
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "model": "claude-haiku-5-5",
+          "output_config": {
+            "effort": "high"
+          },
+          "system": [
+            {
+              "text": "Solve the geometry puzzle carefully to find the two integers, then always call multiply_numbers to compute their product.",
+              "type": "text"
+            }
+          ],
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "tools": [
+            {
+              "description": "Multiply two integers a and b and return their exact product.",
+              "input_schema": {
+                "properties": {
+                  "a": {
+                    "type": "integer"
+                  },
+                  "b": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "a",
+                  "b"
+                ],
+                "type": "object"
+              },
+              "name": "multiply_numbers"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=20, upstream;dur=788, total;dur=808"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "claude-haiku-5-5"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"type\":\"message\",\"role\":\"assistant\",\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"stop_details\":null,\"model\":\"claude-haiku-5-5\",\"content\":[{\"type\":\"text\",\"text\":\"The rectangle is 13 by 9. With perimeter 44, length + width = 22, and length = width + 4, so 2·width + 4 = 22, which gives width = 9 and length = 13.\\n\\nThe area is **117** square units.\"}],\"usage\":{\"input_tokens\":636,\"output_tokens\":75,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens_details\":{\"thinking_tokens\":0},\"cache_creation\":{\"ephemeral_1h_input_tokens\":0,\"ephemeral_5m_input_tokens\":0},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.0001011,\"allowance\":0.0004044,\"tokens\":{\"input\":636,\"output\":75,\"reasoning\":0,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

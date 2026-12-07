@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon:generateContent",
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Goog-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "contents": [
+            {
+              "parts": [
+                {
+                  "text": "What is 347 + 589? Use add_numbers and report the result."
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "generationConfig": {
+            "maxOutputTokens": 2048
+          },
+          "systemInstruction": {
+            "parts": [
+              {
+                "text": "Always call the add_numbers tool for arithmetic."
+              }
+            ]
+          },
+          "tools": [
+            {
+              "functionDeclarations": [
+                {
+                  "description": "Add two integers a and b and return their exact sum.",
+                  "name": "add_numbers",
+                  "parameters": {
+                    "properties": {
+                      "a": {
+                        "type": "integer"
+                      },
+                      "b": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "a",
+                      "b"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=23, upstream;dur=5891, total;dur=5931"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "gemini-4-argon"
+          ]
+        },
+        "body": "{\"createTime\":\"1970-01-01T00:00:00Z\",\"responseId\":\"REDACTED\",\"modelVersion\":\"gemini-4-argon\",\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":[{\"thoughtSignature\":\"AY89a182Yp6phjNWwoTy+I4xLaa1crWNRur/sM5FYVAe5bFltpNJE3Ln8pCSRlNrHAbtR4hTTcGFHmVidu6QBAMQmcRKDYTSLTOD+/4PjkX+/w+7yaQl1ansytLpH1wwR6F7lUAK31EXCpNX6h/eLfacuWxcq0z/mDqQEb22koU1jk9kQnF0W/rJ8fufDPvs\",\"functionCall\":{\"id\":\"call_14088986623780931454\",\"name\":\"add_numbers\",\"args\":{\"b\":589,\"a\":347}}}]}}],\"usageMetadata\":{\"candidatesTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":28}],\"promptTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":132}],\"candidatesTokenCount\":28,\"promptTokenCount\":132,\"totalTokenCount\":160,\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.001088,\"allowance\":0.004352,\"tokens\":{\"input\":132,\"output\":28,\"reasoning\":0,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon:generateContent",
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Goog-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "contents": [
+            {
+              "parts": [
+                {
+                  "text": "What is 347 + 589? Use add_numbers and report the result."
+                }
+              ],
+              "role": "user"
+            },
+            {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "a": 347,
+                      "b": 589
+                    },
+                    "id": "call_14088986623780931454",
+                    "name": "add_numbers"
+                  },
+                  "thoughtSignature": "AY89a182Yp6phjNWwoTy+I4xLaa1crWNRur/sM5FYVAe5bFltpNJE3Ln8pCSRlNrHAbtR4hTTcGFHmVidu6QBAMQmcRKDYTSLTOD+/4PjkX+/w+7yaQl1ansytLpH1wwR6F7lUAK31EXCpNX6h/eLfacuWxcq0z/mDqQEb22koU1jk9kQnF0W/rJ8fufDPvs"
+                }
+              ],
+              "role": "model"
+            },
+            {
+              "parts": [
+                {
+                  "functionResponse": {
+                    "id": "call_14088986623780931454",
+                    "name": "add_numbers",
+                    "response": {
+                      "sum": 936
+                    }
+                  }
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "generationConfig": {
+            "maxOutputTokens": 2048
+          },
+          "systemInstruction": {
+            "parts": [
+              {
+                "text": "Always call the add_numbers tool for arithmetic."
+              }
+            ]
+          },
+          "tools": [
+            {
+              "functionDeclarations": [
+                {
+                  "description": "Add two integers a and b and return their exact sum.",
+                  "name": "add_numbers",
+                  "parameters": {
+                    "properties": {
+                      "a": {
+                        "type": "integer"
+                      },
+                      "b": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "a",
+                      "b"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=42, upstream;dur=3335, total;dur=3392"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "gemini-4-argon"
+          ]
+        },
+        "body": "{\"createTime\":\"1970-01-01T00:00:00Z\",\"responseId\":\"REDACTED\",\"modelVersion\":\"gemini-4-argon\",\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"The sum of 347 and 589 is 936.\",\"thoughtSignature\":\"AY89a1+ETTbSWy1zszSy2avDtCOkR4Dd46JQtZKq5VMpzYlTf7UZIzz/SUMe9tTHP98yIXD1+1A6pn5Xo0D1wUb21dDIyX99O/7+BaVGNDiGA1WBGqQ9XCuI9UTrTTcllPXvI29GVTQ2ou8x8cmomb9xxy552GpfR5qeioSnqcntmCVWAow1Xv6JvmSDYpWc\"}]}}],\"usageMetadata\":{\"candidatesTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":22}],\"promptTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":178}],\"candidatesTokenCount\":22,\"promptTokenCount\":178,\"totalTokenCount\":200,\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.001152,\"allowance\":0.004608,\"tokens\":{\"input\":178,\"output\":22,\"reasoning\":0,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

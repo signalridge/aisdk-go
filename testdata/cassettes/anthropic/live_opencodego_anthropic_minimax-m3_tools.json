@@ -1,0 +1,219 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/anthropic/v1/messages",
+        "headers": {
+          "Anthropic-Version": [
+            "2023-06-01"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 1024,
+          "messages": [
+            {
+              "content": [
+                {
+                  "text": "What is 347 + 589? Use add_numbers and report the result.",
+                  "type": "text"
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "model": "minimax-m3",
+          "system": [
+            {
+              "text": "Always call the add_numbers tool for arithmetic.",
+              "type": "text"
+            }
+          ],
+          "tools": [
+            {
+              "description": "Add two integers a and b and return their exact sum.",
+              "input_schema": {
+                "properties": {
+                  "a": {
+                    "type": "integer"
+                  },
+                  "b": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "a",
+                  "b"
+                ],
+                "type": "object"
+              },
+              "name": "add_numbers"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=11, upstream;dur=3054, total;dur=3065"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "minimax-m3"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"type\":\"message\",\"role\":\"assistant\",\"stop_reason\":\"tool_use\",\"model\":\"minimax-m3\",\"content\":[{\"type\":\"tool_use\",\"id\":\"call_01a24f3a2eb676ad8bdf45fb\",\"name\":\"add_numbers\",\"input\":{\"a\":347,\"b\":589}}],\"usage\":{\"input_tokens\":310,\"output_tokens\":34,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":128,\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00014148,\"allowance\":0.00014148,\"tokens\":{\"input\":310,\"output\":34,\"reasoning\":0,\"cache_read\":128,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/anthropic/v1/messages",
+        "headers": {
+          "Anthropic-Version": [
+            "2023-06-01"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 1024,
+          "messages": [
+            {
+              "content": [
+                {
+                  "text": "What is 347 + 589? Use add_numbers and report the result.",
+                  "type": "text"
+                }
+              ],
+              "role": "user"
+            },
+            {
+              "content": [
+                {
+                  "id": "call_01a24f3a2eb676ad8bdf45fb",
+                  "input": {
+                    "a": 347,
+                    "b": 589
+                  },
+                  "name": "add_numbers",
+                  "type": "tool_use"
+                }
+              ],
+              "role": "assistant"
+            },
+            {
+              "content": [
+                {
+                  "content": "{\"sum\":936}",
+                  "tool_use_id": "call_01a24f3a2eb676ad8bdf45fb",
+                  "type": "tool_result"
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "model": "minimax-m3",
+          "system": [
+            {
+              "text": "Always call the add_numbers tool for arithmetic.",
+              "type": "text"
+            }
+          ],
+          "tools": [
+            {
+              "description": "Add two integers a and b and return their exact sum.",
+              "input_schema": {
+                "properties": {
+                  "a": {
+                    "type": "integer"
+                  },
+                  "b": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "a",
+                  "b"
+                ],
+                "type": "object"
+              },
+              "name": "add_numbers"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=16, upstream;dur=975, total;dur=992"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "minimax-m3"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"type\":\"message\",\"role\":\"assistant\",\"stop_reason\":\"end_turn\",\"model\":\"minimax-m3\",\"content\":[{\"type\":\"text\",\"text\":\"347 + 589 = **936**\"}],\"usage\":{\"input_tokens\":108,\"output_tokens\":9,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":384,\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00006624,\"allowance\":0.00006624,\"tokens\":{\"input\":108,\"output\":9,\"reasoning\":0,\"cache_read\":384,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/anthropic/v1/messages",
+        "headers": {
+          "Anthropic-Version": [
+            "2023-06-01"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": [
+                {
+                  "text": "Return the capital city of Japan.",
+                  "type": "text"
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "model": "minimax-m3",
+          "output_config": {
+            "format": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "city": {
+                    "description": "Capital city name",
+                    "type": "string"
+                  },
+                  "country": {
+                    "description": "Country name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city",
+                  "country"
+                ],
+                "type": "object"
+              },
+              "type": "json_schema"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=8, upstream;dur=749, total;dur=759"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "minimax-m3"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"type\":\"message\",\"role\":\"assistant\",\"stop_reason\":\"end_turn\",\"model\":\"minimax-m3\",\"content\":[{\"type\":\"text\",\"text\":\"Tokyo\"}],\"usage\":{\"input_tokens\":55,\"output_tokens\":2,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":128,\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00002658,\"allowance\":0.00002658,\"tokens\":{\"input\":55,\"output\":2,\"reasoning\":0,\"cache_read\":128,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

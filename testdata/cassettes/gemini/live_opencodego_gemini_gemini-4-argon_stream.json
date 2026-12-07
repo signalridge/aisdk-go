@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon:streamGenerateContent?alt=sse",
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Goog-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "contents": [
+            {
+              "parts": [
+                {
+                  "text": "Count from 1 to 5 separated by commas."
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "generationConfig": {
+            "maxOutputTokens": 1024
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": [
+            "no-cache"
+          ],
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "text/event-stream"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=23, upstream;dur=2118, total;dur=2141"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "gemini-4-argon"
+          ]
+        },
+        "body": "data: {\"createTime\":\"1970-01-01T00:00:00Z\",\"responseId\":\"REDACTED\",\"modelVersion\":\"gemini-4-argon\",\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"1, 2\"}]}}]}\n\ndata: {\"createTime\":\"1970-01-01T00:00:00Z\",\"responseId\":\"REDACTED\",\"modelVersion\":\"gemini-4-argon\",\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\", 3, 4, 5\"}]}}]}\n\ndata: {\"createTime\":\"1970-01-01T00:00:00Z\",\"responseId\":\"REDACTED\",\"modelVersion\":\"gemini-4-argon\",\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"\",\"thoughtSignature\":\"AY89a1+IcPOyvQ+tte+fWw7Zq7MrBVygOTTASnhJkl2Z+jiHtFp7rmUSiqa3LZ26BOpuDxkWP2c3MO0cCouG2tlDrWknehmE5AlxXFpgZvVhAE4LmS0quXxFdjEOIfXQMxdUNFy/xwHL+E9NUXSvHe63621ZnPmIqZ959CBIK1s/3MKg70rgTlrxkjMWaw==\"}]}}],\"usageMetadata\":{\"candidatesTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":17}],\"promptTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":42}],\"candidatesTokenCount\":17,\"promptTokenCount\":42,\"totalTokenCount\":59,\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.000508,\"allowance\":0.002032,\"tokens\":{\"input\":42,\"output\":17,\"reasoning\":0,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}\n\n"
+      }
+    }
+  ]
+}

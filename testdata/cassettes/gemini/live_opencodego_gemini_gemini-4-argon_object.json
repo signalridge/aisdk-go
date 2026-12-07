@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon:generateContent",
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Goog-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "contents": [
+            {
+              "parts": [
+                {
+                  "text": "Return the capital city of Japan."
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "generationConfig": {
+            "maxOutputTokens": 2048,
+            "responseJsonSchema": {
+              "properties": {
+                "city": {
+                  "description": "Capital city name",
+                  "type": "string"
+                },
+                "country": {
+                  "description": "Country name",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city",
+                "country"
+              ],
+              "type": "object"
+            },
+            "responseMimeType": "application/json"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=28, upstream;dur=3934, total;dur=3980"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "gemini-4-argon"
+          ]
+        },
+        "body": "{\"createTime\":\"1970-01-01T00:00:00Z\",\"responseId\":\"REDACTED\",\"modelVersion\":\"gemini-4-argon\",\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"{\\\"city\\\": \\\"Tokyo\\\", \\\"country\\\": \\\"Japan\\\"}\",\"thoughtSignature\":\"AY89a19REfxO5NFCeBqSl19GRK0rj8860sGLzVMfQSvrAwyiOX3nEXI93afMoTMpJZFgx9cotTM1FfwV9yVi4k5La7Ya/tRsv3FpX5oDOWDqLN+RXfabk8zJNd5ZQusCrZfoOvfsTxiRk5k61OG0qBKpJqpRdbdRMGSn95NPpofwefreHpYyzNo8nk41OK+y9Q==\"}]}}],\"usageMetadata\":{\"candidatesTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":28}],\"promptTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":227}],\"candidatesTokenCount\":28,\"promptTokenCount\":227,\"totalTokenCount\":255,\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.001468,\"allowance\":0.005872,\"tokens\":{\"input\":227,\"output\":28,\"reasoning\":0,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

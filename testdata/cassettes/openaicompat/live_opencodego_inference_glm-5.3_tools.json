@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": "Always call the add_numbers tool for arithmetic.",
+              "role": "system"
+            },
+            {
+              "content": "What is 347 + 589? Use add_numbers and report the result.",
+              "role": "user"
+            }
+          ],
+          "model": "glm-5.3",
+          "tools": [
+            {
+              "function": {
+                "description": "Add two integers a and b and return their exact sum.",
+                "name": "add_numbers",
+                "parameters": {
+                  "properties": {
+                    "a": {
+                      "type": "integer"
+                    },
+                    "b": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "a",
+                    "b"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=11, upstream;dur=3497, total;dur=3508"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "glm-5.3"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":\"tool_calls\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"The user wants me to add 347 + 589 using the add_numbers tool.\",\"tool_calls\":[{\"id\":\"call_1a9c92c9a113409dbc880675\",\"type\":\"function\",\"function\":{\"name\":\"add_numbers\",\"arguments\":\"{\\\"a\\\":347,\\\"b\\\":589}\"}}]}}],\"usage\":{\"prompt_tokens\":199,\"completion_tokens\":39,\"total_tokens\":238,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":19},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.0004502,\"allowance\":0.00013506,\"tokens\":{\"input\":199,\"output\":39,\"reasoning\":19,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": "Always call the add_numbers tool for arithmetic.",
+              "role": "system"
+            },
+            {
+              "content": "What is 347 + 589? Use add_numbers and report the result.",
+              "role": "user"
+            },
+            {
+              "reasoning_content": "The user wants me to add 347 + 589 using the add_numbers tool.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"a\":347,\"b\":589}",
+                    "name": "add_numbers"
+                  },
+                  "id": "call_1a9c92c9a113409dbc880675",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"sum\":936}",
+              "role": "tool",
+              "tool_call_id": "call_1a9c92c9a113409dbc880675"
+            }
+          ],
+          "model": "glm-5.3",
+          "tools": [
+            {
+              "function": {
+                "description": "Add two integers a and b and return their exact sum.",
+                "name": "add_numbers",
+                "parameters": {
+                  "properties": {
+                    "a": {
+                      "type": "integer"
+                    },
+                    "b": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "a",
+                    "b"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=13, upstream;dur=4436, total;dur=4449"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "glm-5.3"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"347 + 589 = **936**\"}}],\"usage\":{\"prompt_tokens\":248,\"completion_tokens\":13,\"total_tokens\":261,\"prompt_tokens_details\":{\"cached_tokens\":128},\"completion_tokens_details\":{\"reasoning_tokens\":0},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00025848,\"allowance\":0.00007754,\"tokens\":{\"input\":120,\"output\":13,\"reasoning\":0,\"cache_read\":128,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/anthropic/v1/messages",
+        "headers": {
+          "Anthropic-Version": [
+            "2023-06-01"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 1024,
+          "messages": [
+            {
+              "content": [
+                {
+                  "text": "What is 347 + 589? Use add_numbers and report the result.",
+                  "type": "text"
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "model": "qwen3.8-flash",
+          "system": [
+            {
+              "text": "Always call the add_numbers tool for arithmetic.",
+              "type": "text"
+            }
+          ],
+          "tools": [
+            {
+              "description": "Add two integers a and b and return their exact sum.",
+              "input_schema": {
+                "properties": {
+                  "a": {
+                    "type": "integer"
+                  },
+                  "b": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "a",
+                  "b"
+                ],
+                "type": "object"
+              },
+              "name": "add_numbers"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=22, upstream;dur=1358, total;dur=1380"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "qwen3.8-flash"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"type\":\"message\",\"role\":\"assistant\",\"stop_reason\":\"tool_use\",\"model\":\"qwen3.8-flash\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"We need answer user's request: \\\"What is 347 + 589? Use add_numbers and report the result.\\\" Need call add_numbers with a=347 b=589. Then final result. Ensure arithmetic via tool.\",\"signature\":\"\"},{\"type\":\"tool_use\",\"id\":\"toolu_5623d82b08734fa3876c3d4d\",\"name\":\"add_numbers\",\"input\":{\"a\":347,\"b\":589}}],\"usage\":{\"input_tokens\":353,\"output_tokens\":95,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.0000976,\"allowance\":0.0001952,\"tokens\":{\"input\":353,\"output\":95,\"reasoning\":0,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/anthropic/v1/messages",
+        "headers": {
+          "Anthropic-Version": [
+            "2023-06-01"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 1024,
+          "messages": [
+            {
+              "content": [
+                {
+                  "text": "What is 347 + 589? Use add_numbers and report the result.",
+                  "type": "text"
+                }
+              ],
+              "role": "user"
+            },
+            {
+              "content": [
+                {
+                  "thinking": "We need answer user's request: \"What is 347 + 589? Use add_numbers and report the result.\" Need call add_numbers with a=347 b=589. Then final result. Ensure arithmetic via tool.",
+                  "type": "thinking"
+                },
+                {
+                  "id": "toolu_5623d82b08734fa3876c3d4d",
+                  "input": {
+                    "a": 347,
+                    "b": 589
+                  },
+                  "name": "add_numbers",
+                  "type": "tool_use"
+                }
+              ],
+              "role": "assistant"
+            },
+            {
+              "content": [
+                {
+                  "content": "{\"sum\":936}",
+                  "tool_use_id": "toolu_5623d82b08734fa3876c3d4d",
+                  "type": "tool_result"
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "model": "qwen3.8-flash",
+          "system": [
+            {
+              "text": "Always call the add_numbers tool for arithmetic.",
+              "type": "text"
+            }
+          ],
+          "tools": [
+            {
+              "description": "Add two integers a and b and return their exact sum.",
+              "input_schema": {
+                "properties": {
+                  "a": {
+                    "type": "integer"
+                  },
+                  "b": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "a",
+                  "b"
+                ],
+                "type": "object"
+              },
+              "name": "add_numbers"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=9, upstream;dur=989, total;dur=998"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "qwen3.8-flash"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"type\":\"message\",\"role\":\"assistant\",\"stop_reason\":\"end_turn\",\"model\":\"qwen3.8-flash\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Need final concise: 936.\\n\",\"signature\":\"\"},{\"type\":\"text\",\"text\":\"347 + 589 = 936\"}],\"usage\":{\"input_tokens\":471,\"output_tokens\":25,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.0000824,\"allowance\":0.0001648,\"tokens\":{\"input\":471,\"output\":25,\"reasoning\":0,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

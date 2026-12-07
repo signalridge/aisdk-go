@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 4096,
+          "messages": [
+            {
+              "content": "Respond with a single valid JSON value conforming strictly to this JSON Schema. Output raw JSON only with no markdown fences or extra commentary.\nJSON Schema:\n{\"properties\":{\"city\":{\"description\":\"Capital city name\",\"type\":\"string\"},\"country\":{\"description\":\"Country name\",\"type\":\"string\"}},\"required\":[\"city\",\"country\"],\"type\":\"object\"}",
+              "role": "system"
+            },
+            {
+              "content": "Return the capital city of Japan.",
+              "role": "user"
+            }
+          ],
+          "model": "minimax-m3.1-flash",
+          "response_format": {
+            "type": "json_object"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=11, upstream;dur=304, total;dur=315"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "minimax-m3.1-flash"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"minimax-m3.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"city\\\":\\\"Tokyo\\\",\\\"country\\\":\\\"Japan\\\"}\"}}],\"usage\":{\"prompt_tokens\":269,\"completion_tokens\":11,\"total_tokens\":280,\"prompt_tokens_details\":{\"cached_tokens\":128},\"completion_tokens_details\":{\"reasoning_tokens\":0},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00002967,\"allowance\":0.00008901,\"tokens\":{\"input\":141,\"output\":11,\"reasoning\":0,\"cache_read\":128,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

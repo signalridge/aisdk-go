@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/responses",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "input": [
+            {
+              "content": [
+                {
+                  "text": "Reply with exactly the single word: PONG",
+                  "type": "input_text"
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "max_output_tokens": 1024,
+          "model": "gpt-5.6-luna"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=43, upstream;dur=444, total;dur=487"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "gpt-5.6-luna"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"response\",\"created_at\":0,\"completed_at\":0,\"status\":\"completed\",\"parallel_tool_calls\":true,\"temperature\":1,\"top_p\":0.98,\"max_output_tokens\":1024,\"previous_response_id\":null,\"background\":false,\"truncation\":\"disabled\",\"top_logprobs\":0,\"max_tool_calls\":null,\"prompt_cache_retention\":\"24h\",\"model\":\"gpt-5.6-luna\",\"error\":null,\"incomplete_details\":null,\"output\":[{\"id\":\"REDACTED\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"content\":[{\"type\":\"output_text\",\"text\":\"PONG\",\"annotations\":[],\"logprobs\":[]}]}],\"usage\":{\"input_tokens\":15,\"output_tokens\":6,\"total_tokens\":21,\"input_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0},\"output_tokens_details\":{\"reasoning_tokens\":0},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.0000102,\"allowance\":0.0000408,\"tokens\":{\"input\":15,\"output\":6,\"reasoning\":0,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}},\"tool_usage\":{\"image_gen\":{\"input_tokens\":0,\"output_tokens\":0,\"total_tokens\":0,\"input_tokens_details\":{\"image_tokens\":0,\"text_tokens\":0},\"output_tokens_details\":{\"image_tokens\":0,\"text_tokens\":0}},\"web_search\":{\"num_requests\":0}},\"instructions\":null,\"tool_choice\":\"auto\",\"tools\":[],\"reasoning\":{\"context\":\"all_turns\",\"effort\":\"medium\",\"mode\":\"standard\",\"summary\":null},\"text\":{\"verbosity\":\"medium\",\"format\":{\"type\":\"text\"}},\"moderation\":null}"
+      }
+    }
+  ]
+}

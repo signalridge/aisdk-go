@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": "Reply with exactly the single word: PONG",
+              "role": "user"
+            }
+          ],
+          "model": "glm-5.3"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=12, upstream;dur=9379, total;dur=9391"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "glm-5.3"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"PONG\",\"reasoning_content\":\"The user has given a very simple instruction: reply with exactly the single word \\\"PONG\\\". This appears to be some kind of ping-pong test or connectivity check. The instruction is clear and unambiguous. There's nothing harmful about this request. I should comply exactly as stated - just the word \\\"PONG\\\" and nothing else.\"}}],\"usage\":{\"prompt_tokens\":21,\"completion_tokens\":72,\"total_tokens\":93,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":68},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.0003462,\"allowance\":0.00010386,\"tokens\":{\"input\":21,\"output\":72,\"reasoning\":68,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

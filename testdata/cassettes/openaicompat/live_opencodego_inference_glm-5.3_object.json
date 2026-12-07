@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 4096,
+          "messages": [
+            {
+              "content": "Return the capital city of Japan.",
+              "role": "user"
+            }
+          ],
+          "model": "glm-5.3",
+          "response_format": {
+            "json_schema": {
+              "name": "response",
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "city": {
+                    "description": "Capital city name",
+                    "type": "string"
+                  },
+                  "country": {
+                    "description": "Country name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city",
+                  "country"
+                ],
+                "type": "object"
+              },
+              "strict": true
+            },
+            "type": "json_schema"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=11, upstream;dur=7448, total;dur=7459"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "glm-5.3"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"city\\\": \\\"Tokyo\\\", \\\"country\\\": \\\"Japan\\\"}\",\"reasoning_content\":\"The user wants the capital city of Japan. The response format requires JSON with \\\"city\\\" and \\\"country\\\" fields. The capital of Japan is Tokyo, and the country is Japan.\"}}],\"usage\":{\"prompt_tokens\":106,\"completion_tokens\":52,\"total_tokens\":158,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":37},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.0003772,\"allowance\":0.00011316,\"tokens\":{\"input\":106,\"output\":52,\"reasoning\":37,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

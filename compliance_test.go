@@ -306,8 +306,11 @@ func TestNoPersonalPathsOrTraceIDs(t *testing.T) {
 }
 
 var (
-	bodyLeakIDRe      = regexp.MustCompile(`\b(?:gw-[A-Za-z0-9_-]{6,}|chatcmpl-[A-Za-z0-9_-]{8,}|msg_[A-Za-z0-9_-]{8,})\b`)
-	bodyLeakCreatedRe = regexp.MustCompile(`"created(?:_at)?"\s*:\s*([0-9]{9,})`)
+	bodyLeakIDRe         = regexp.MustCompile(`\b(?:gw-[A-Za-z0-9_-]{6,}|chatcmpl-[A-Za-z0-9_-]{8,}|msg_[A-Za-z0-9_-]{8,}|resp_[A-Za-z0-9_-]{8,})\b`)
+	bodyLeakHexIDRe      = regexp.MustCompile(`"id"\s*:\s*"[0-9a-f]{24,}"`)
+	bodyLeakResponseIDRe = regexp.MustCompile(`"responseId"\s*:\s*"[A-Za-z0-9_-]{12,}"`)
+	bodyLeakCreatedRe    = regexp.MustCompile(`"(created(?:_at)?|completed_at)"\s*:\s*([0-9]{9,})`)
+	bodyLeakCreateTimeRe = regexp.MustCompile(`"createTime"\s*:\s*"(20[0-9]{2}-[0-9]{2}-[0-9]{2}T[^"]+)"`)
 )
 
 func findLeakedBodyTraceIDs(path, body string) []string {
@@ -316,8 +319,17 @@ func findLeakedBodyTraceIDs(path, body string) []string {
 		findings = append(findings, "unredacted response-body ID "+m)
 	}
 	if strings.Contains(filepath.Base(path), "live_") {
+		if m := bodyLeakHexIDRe.FindString(body); m != "" {
+			findings = append(findings, "unredacted live hex ID "+m)
+		}
+		if m := bodyLeakResponseIDRe.FindString(body); m != "" {
+			findings = append(findings, "unredacted live responseId "+m)
+		}
 		if m := bodyLeakCreatedRe.FindString(body); m != "" {
 			findings = append(findings, "unredacted live timestamp "+m)
+		}
+		if m := bodyLeakCreateTimeRe.FindString(body); m != "" {
+			findings = append(findings, "unredacted live createTime "+m)
 		}
 	}
 	return findings

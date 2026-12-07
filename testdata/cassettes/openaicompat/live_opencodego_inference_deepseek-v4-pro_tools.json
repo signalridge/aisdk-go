@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": "Always call the add_numbers tool for arithmetic.",
+              "role": "system"
+            },
+            {
+              "content": "What is 347 + 589? Use add_numbers and report the result.",
+              "role": "user"
+            }
+          ],
+          "model": "deepseek-v4-pro",
+          "tools": [
+            {
+              "function": {
+                "description": "Add two integers a and b and return their exact sum.",
+                "name": "add_numbers",
+                "parameters": {
+                  "properties": {
+                    "a": {
+                      "type": "integer"
+                    },
+                    "b": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "a",
+                    "b"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=12, upstream;dur=2130, total;dur=2153"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "deepseek-v4-pro"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"finish_reason\":\"tool_calls\",\"logprobs\":null,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"The user asks to compute 347 + 589 using add_numbers tool. I must call the tool and report result.\",\"tool_calls\":[{\"id\":\"call_5yd3r1yxbptlhxbpuaioso2y\",\"type\":\"function\",\"function\":{\"name\":\"add_numbers\",\"arguments\":\"{\\\"a\\\": 347, \\\"b\\\": 589}\"}}]}}],\"usage\":{\"prompt_tokens\":393,\"completion_tokens\":84,\"total_tokens\":477,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":24},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.0008514,\"allowance\":0.0034056,\"tokens\":{\"input\":393,\"output\":84,\"reasoning\":24,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": "Always call the add_numbers tool for arithmetic.",
+              "role": "system"
+            },
+            {
+              "content": "What is 347 + 589? Use add_numbers and report the result.",
+              "role": "user"
+            },
+            {
+              "reasoning_content": "The user asks to compute 347 + 589 using add_numbers tool. I must call the tool and report result.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"a\": 347, \"b\": 589}",
+                    "name": "add_numbers"
+                  },
+                  "id": "call_5yd3r1yxbptlhxbpuaioso2y",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"sum\":936}",
+              "role": "tool",
+              "tool_call_id": "call_5yd3r1yxbptlhxbpuaioso2y"
+            }
+          ],
+          "model": "deepseek-v4-pro",
+          "tools": [
+            {
+              "function": {
+                "description": "Add two integers a and b and return their exact sum.",
+                "name": "add_numbers",
+                "parameters": {
+                  "properties": {
+                    "a": {
+                      "type": "integer"
+                    },
+                    "b": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "a",
+                    "b"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=9, upstream;dur=1879, total;dur=1898"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "deepseek-v4-pro"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"logprobs\":null,\"message\":{\"role\":\"assistant\",\"content\":\"347 + 589 = **936**\",\"reasoning_content\":\"The tool returned sum 936. Report result.\"}}],\"usage\":{\"prompt_tokens\":493,\"completion_tokens\":19,\"total_tokens\":512,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":10},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.000726,\"allowance\":0.002904,\"tokens\":{\"input\":493,\"output\":19,\"reasoning\":10,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

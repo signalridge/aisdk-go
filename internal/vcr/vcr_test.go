@@ -23,7 +23,7 @@ func (stubRT) RoundTrip(r *http.Request) (*http.Response, error) {
 			"X-Opencode-Log-Id": {"log-uuid-123"},
 			"X-Request-Id":      {"req-secret-456"},
 		},
-		Body: io.NopCloser(strings.NewReader(`{"id":"gw-ec357c6dc14-3830c78","alt":"chatcmpl-9AbCdEfGhIjKlMnO","msg":"msg_01XFDUDYJgAACzvnptvVoYEL","created":1796561571,"ok":true}`)),
+		Body: io.NopCloser(strings.NewReader(`{"id":"gw-ec357c6dc14-3830c78","alt":"chatcmpl-9AbCdEfGhIjKlMnO","msg":"msg_01XFDUDYJgAACzvnptvVoYEL","resp":"resp_68a1b2c3d4e5f67890","responseId":"pVQWa-S_EZnYodAP6fXmoA4","created":1796561571,"completed_at":1796561572,"createTime":"2026-12-07T06:39:33.286692Z","ok":true}`)),
 	}, nil
 }
 
@@ -63,7 +63,11 @@ func TestVCRRecordRedactAndReplay(t *testing.T) {
 		"gw-ec357c6dc14-3830c78",
 		"chatcmpl-9AbCdEfGhIjKlMnO",
 		"msg_01XFDUDYJgAACzvnptvVoYEL",
+		"resp_68a1b2c3d4e5f67890",
+		"pVQWa-S_EZnYodAP6fXmoA4",
 		"1796561571",
+		"1796561572",
+		"2026-12-07T06:39:33.286692Z",
 	} {
 		if strings.Contains(string(raw), leak) {
 			t.Fatalf("cassette leaked %q: %s", leak, string(raw))
@@ -82,7 +86,7 @@ func TestVCRRecordRedactAndReplay(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp2.Body)
 	_ = resp2.Body.Close()
-	if string(body) != `{"id":"REDACTED","alt":"REDACTED","msg":"REDACTED","created":0,"ok":true}` {
+	if string(body) != `{"id":"REDACTED","alt":"REDACTED","msg":"REDACTED","resp":"REDACTED","responseId":"REDACTED","created":0,"completed_at":0,"createTime":"1970-01-01T00:00:00Z","ok":true}` {
 		t.Fatalf("unexpected replay body: %q", string(body))
 	}
 	if rep.BodiesOpened() != 1 || rep.BodiesClosed() != 1 || rep.Remaining() != 0 {

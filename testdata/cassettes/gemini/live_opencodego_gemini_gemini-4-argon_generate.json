@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon:generateContent",
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Goog-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "contents": [
+            {
+              "parts": [
+                {
+                  "text": "Reply with exactly the single word: PONG"
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "generationConfig": {
+            "maxOutputTokens": 1024
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=21, upstream;dur=2921, total;dur=2959"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "gemini-4-argon"
+          ]
+        },
+        "body": "{\"createTime\":\"1970-01-01T00:00:00Z\",\"responseId\":\"REDACTED\",\"modelVersion\":\"gemini-4-argon\",\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"PONG\",\"thoughtSignature\":\"AY89a1+Fr3frlNlWmI0f/o7T6eHc/BzxalmAV0gO/E13MvXDo8CnJDTnNT1Tw0t/c+HVGZ3+/d8K5CRODnB5ZpXM+8fYWvpz7CDQC8tCcssuFQ5cSt6KqRpTxL6qzQjugciWBsMecs3gFsDTMJtmKgUnAh82chHebpSVDopCOR+uGt9EYM2awAJdOkIw3g6M\"}]}}],\"usageMetadata\":{\"candidatesTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":6}],\"promptTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":40}],\"candidatesTokenCount\":6,\"promptTokenCount\":40,\"totalTokenCount\":46,\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00028,\"allowance\":0.00112,\"tokens\":{\"input\":40,\"output\":6,\"reasoning\":0,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": "Count from 1 to 5 separated by commas.",
+              "role": "user"
+            }
+          ],
+          "model": "minimax-m3.1-flash",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": [
+            "no-cache"
+          ],
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "text/event-stream"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=44, upstream;dur=852, total;dur=896"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "minimax-m3.1-flash"
+          ]
+        },
+        "body": "data: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"minimax-m3.1-flash\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"minimax-m3.1-flash\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"We need answer exact\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"minimax-m3.1-flash\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"ly count 1 to 5 sepa\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"minimax-m3.1-flash\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"rated commas. \\\"1, 2,\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"minimax-m3.1-flash\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" 3, 4, 5\\\" likely.\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"minimax-m3.1-flash\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"1, 2, 3, 4, 5\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"minimax-m3.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"delta\":{\"role\":\"assistant\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"minimax-m3.1-flash\",\"choices\":[],\"usage\":{\"prompt_tokens\":213,\"completion_tokens\":46,\"total_tokens\":259,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":30},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00005955,\"allowance\":0.00017865,\"tokens\":{\"input\":213,\"output\":46,\"reasoning\":30,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}\n\ndata: [DONE]\n\n"
+      }
+    }
+  ]
+}

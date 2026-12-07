@@ -323,13 +323,19 @@ func redactCassetteHeaders(h http.Header) http.Header {
 }
 
 var (
-	cassetteBodyIDRe      = regexp.MustCompile(`\b(?:gw-[A-Za-z0-9_-]{6,}|chatcmpl-[A-Za-z0-9_-]{8,}|msg_[A-Za-z0-9_-]{8,})\b`)
-	cassetteBodyCreatedRe = regexp.MustCompile(`"(created(?:_at)?)"\s*:\s*[0-9]{9,}`)
+	cassetteBodyIDRe         = regexp.MustCompile(`\b(?:gw-[A-Za-z0-9_-]{6,}|chatcmpl-[A-Za-z0-9_-]{8,}|msg_[A-Za-z0-9_-]{8,}|resp_[A-Za-z0-9_-]{8,})\b`)
+	cassetteBodyHexIDRe      = regexp.MustCompile(`"id"\s*:\s*"[0-9a-f]{24,}"`)
+	cassetteBodyResponseIDRe = regexp.MustCompile(`"responseId"\s*:\s*"[A-Za-z0-9_-]{12,}"`)
+	cassetteBodyCreatedRe    = regexp.MustCompile(`"(created(?:_at)?|completed_at)"\s*:\s*[0-9]{9,}`)
+	cassetteBodyCreateTimeRe = regexp.MustCompile(`"createTime"\s*:\s*"[0-9]{4}-[0-9]{2}-[0-9]{2}T[^"]+"`)
 )
 
 func redactCassetteBody(body string) string {
 	s := cassetteBodyIDRe.ReplaceAllString(body, "REDACTED")
+	s = cassetteBodyHexIDRe.ReplaceAllString(s, `"id":"REDACTED"`)
+	s = cassetteBodyResponseIDRe.ReplaceAllString(s, `"responseId":"REDACTED"`)
 	s = cassetteBodyCreatedRe.ReplaceAllString(s, `"$1":0`)
+	s = cassetteBodyCreateTimeRe.ReplaceAllString(s, `"createTime":"1970-01-01T00:00:00Z"`)
 	return s
 }
 

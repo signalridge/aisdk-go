@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/anthropic/v1/messages",
+        "headers": {
+          "Anthropic-Version": [
+            "2023-06-01"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Api-Key": [
+            "REDACTED"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 1024,
+          "messages": [
+            {
+              "content": [
+                {
+                  "text": "Reply with exactly the single word: PONG",
+                  "type": "text"
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "model": "qwen3.8-flash"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=6, upstream;dur=1158, total;dur=1164"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "qwen3.8-flash"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"type\":\"message\",\"role\":\"assistant\",\"stop_reason\":\"end_turn\",\"model\":\"qwen3.8-flash\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"We need respond to user: \\\"Reply with exactly the single word: PONG\\\". Need final exactly PONG.\\n\",\"signature\":\"\"},{\"type\":\"text\",\"text\":\"PONG\"}],\"usage\":{\"input_tokens\":70,\"output_tokens\":28,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00002366,\"allowance\":0.00004732,\"tokens\":{\"input\":70,\"output\":28,\"reasoning\":0,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

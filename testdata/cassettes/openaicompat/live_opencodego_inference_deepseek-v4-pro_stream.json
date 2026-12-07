@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/inference/go/openai/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "content": "Count from 1 to 5 separated by commas.",
+              "role": "user"
+            }
+          ],
+          "model": "deepseek-v4-pro",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": [
+            "no-cache"
+          ],
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "text/event-stream"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=27, upstream;dur=1170, total;dur=1197"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "deepseek-v4-pro"
+          ]
+        },
+        "body": "data: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"We\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" need answer simple\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\".\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" User asks \\\"\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"Count from 1 to \"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"5 separated by commas.\\\" Need\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" output \\\"1, 2\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\", 3, 4\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\", 5\\\" likely\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\".\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" Ensure no extra? We\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" can\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" just\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" provide\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\".\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"1\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\", 2, 3\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\", 4, 5\"}}],\"usage\":null}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}],\"usage\":{\"prompt_tokens\":94,\"completion_tokens\":61,\"total_tokens\":155,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":47},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00036564,\"allowance\":0.00146256,\"tokens\":{\"input\":94,\"output\":61,\"reasoning\":47,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[],\"usage\":{\"prompt_tokens\":94,\"completion_tokens\":61,\"total_tokens\":155,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":47},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00036564,\"allowance\":0.00146256,\"tokens\":{\"input\":94,\"output\":61,\"reasoning\":47,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}\n\ndata: [DONE]\n\n"
+      }
+    }
+  ]
+}
