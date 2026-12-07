@@ -300,6 +300,43 @@ case openaicompat.OpenCodeGoProtocolGenerateContent:
 - **支持的事件帧类型：** `start`、`start-step`、`text-start` / `text-delta` / `text-end`、`reasoning-start` / `reasoning-delta` / `reasoning-end`、`tool-input-start` / `tool-input-delta` / `tool-input-available` / `tool-input-error`、`tool-output-available` / `tool-output-error`、`source-url` / `source-document`、`file`、`data-*`、`message-metadata`、`finish-step`、`finish`、`abort`、`error` 以及结束帧 `data: [DONE]`。
 - **安全错误脱敏：** 服务端内部与上游错误默认脱敏为 `DefaultUIStreamErrorMessage`（`"An error occurred."`），避免向浏览器客户端泄露原始内部报错文本；需要自定义提示时可注入 `WithUIOnError`。
 
+## 测试你的应用
+
+所有高层函数均接收 `spec.LanguageModel`、`spec.EmbeddingModel` 或 `spec.RerankingModel` 接口，你可以直接使用零依赖的 [`aisdktest`](aisdktest) 包（与 Vercel AI SDK 的 `ai/test` 1:1 对应）在进程内完成确定性单元测试，无需 API Key 或启动 HTTP 服务器：
+
+- **`aisdktest.MockLanguageModel`：** V4 Mock 模型，支持按调用顺序编排 `DoGenerate` / `DoStream` 结果（或自定义回调），并提供并发安全的 `DoGenerateCalls()` / `DoStreamCalls()` 用于断言实际传入的 `CallOptions`。
+- **`aisdktest.MockEmbeddingModel` 与 `aisdktest.MockRerankingModel`：** 编排向量嵌入与重排结果并记录全部调用参数。
+- **`aisdktest.SimulateStream` 与 `aisdktest.SimulateSeq`：** 支持首包与分片延迟（`WithInitialDelay`、`WithChunkDelay`）的拉取式流模拟，无 goroutine 泄漏，响应 `Close` 与 context 取消。
+- **`aisdktest.MockID` 与 `aisdktest.MockValues`：** 确定性 ID 与顺序值生成器，便于编写可复现断言。
+
+```go
+mockModel := aisdktest.NewMockLanguageModel(
+	aisdktest.WithGenerateResults(
+		aisdktest.ToolCallResult(spec.ToolCallPart{
+			ToolCallID: aisdktest.MockID("call-")(),
+			ToolName:   "get_weather",
+			Input:      json.RawMessage(`{"city":"Kyoto"}`),
+		}),
+		aisdktest.TextResult("Kyoto is 21.5C."),
+	),
+	aisdktest.WithStreamText([]string{"Go ", "tests ", "fast."}),
+)
+
+testRes, err := aisdk.GenerateText(ctx, mockModel,
+	aisdk.WithPrompt("What is the weather in Kyoto?"),
+	aisdk.WithTools(weatherTool),
+	aisdk.WithMaxSteps(4),
+)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(testRes.Text, len(mockModel.DoGenerateCalls()))
+```
+
+完整的下游应用单元测试示例见 [`examples/testing-app/assistant_test.go`](examples/testing-app/assistant_test.go)。
+
+若需在不引入任何 Go 依赖的前提下验证真实厂商协议、混沌故障（429 + `Retry-After`、500、畸形 JSON、流中途断连）、模型异常行为（非法工具参数、未知工具、Schema 违规等）、请求日志（Journal）与原生 SSE 透传，`aisdk-go` 还内置了基于 [`aimock`](https://github.com/CopilotKit/aimock) 的跨厂商一致性测试套件（`//go:build aimock`，通过 `make test-aimock` 运行）。
+
 ## 同类方案对比与定位
 
 | 方案形态 | 外部依赖 | 环境变量 / HTTP 策略 | 定位与权衡 |
@@ -324,7 +361,7 @@ LLM 调用的端到端耗时主要由远端模型推理与网络往返决定，�
 - [仓库目录结构与 Go 生态布局审计](docs/structure.md)
 - [架构与 V4 详细设计规范](docs/design.md)
 - [实现范围与测试覆盖报告](docs/report.md)
-- [快速上手命令行示例](examples/quickstart/main.go) · [`useChat` UI Message Stream 服务端示例](examples/uistream-server/main.go)
+- [快速上手命令行示例](examples/quickstart/main.go) · [`useChat` UI Message Stream 服务端示例](examples/uistream-server/main.go) · [`aisdktest` 应用测试示例](examples/testing-app/assistant_test.go)
 - [贡献指南](CONTRIBUTING.md) · [变更日志](CHANGELOG.md)
 
 ## 版本策略与稳定性
@@ -340,9 +377,11 @@ LLM 调用的端到端耗时主要由远端模型推理与网络往返决定，�
 欢迎提交 Issue 与 Pull Request。提交信息与 PR 标题请遵循 [Conventional Commits](https://www.conventionalcommits.org/)（`feat:`、`fix:`、`perf:`、`refactor:`、`docs:`、`test:` 等），保持零外部依赖与零 `os.Getenv` 约束，并在提交前运行检查套件：
 
 ```bash
-make check       # gofmt、CGO_ENABLED=0 go vet、CGO_ENABLED=0 go test
-make test-race   # go test -race -cover ./...
-make vet-cross   # darwin/linux/windows x amd64/arm64 交叉 CGO_ENABLED=0 go vet
+make check           # gofmt、CGO_ENABLED=0 go vet、CGO_ENABLED=0 go test
+make test-race       # go test -race -cover ./...
+make test-aimock     # 跨厂商 aimock 协议一致性套件（-tags=aimock）
+make check-cassettes # 校验录制磁带与夹具无密钥、Cookie 或可追踪 ID
+make vet-cross       # darwin/linux/windows x amd64/arm64 交叉 CGO_ENABLED=0 go vet
 ```
 
 完整开发与发布流程说明见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。

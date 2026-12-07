@@ -10,10 +10,12 @@ import (
 	"strings"
 
 	"github.com/signalridge/aisdk-go"
+	"github.com/signalridge/aisdk-go/aisdktest"
 	"github.com/signalridge/aisdk-go/provider/anthropic"
 	"github.com/signalridge/aisdk-go/provider/gemini"
 	"github.com/signalridge/aisdk-go/provider/openai"
 	"github.com/signalridge/aisdk-go/provider/openaicompat"
+	"github.com/signalridge/aisdk-go/spec"
 )
 
 func newDemoOpenAIServer() *httptest.Server {
@@ -359,4 +361,26 @@ func compileCheckREADMESnippets() {
 		)
 		_, _ = aisdk.GenerateText(ctx, gp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
 	}
+
+	mockModel := aisdktest.NewMockLanguageModel(
+		aisdktest.WithGenerateResults(
+			aisdktest.ToolCallResult(spec.ToolCallPart{
+				ToolCallID: aisdktest.MockID("call-")(),
+				ToolName:   "get_weather",
+				Input:      json.RawMessage(`{"city":"Kyoto"}`),
+			}),
+			aisdktest.TextResult("Kyoto is 21.5C."),
+		),
+		aisdktest.WithStreamText([]string{"Go ", "tests ", "fast."}),
+	)
+
+	testRes, err := aisdk.GenerateText(ctx, mockModel,
+		aisdk.WithPrompt("What is the weather in Kyoto?"),
+		aisdk.WithTools(weatherTool),
+		aisdk.WithMaxSteps(4),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(testRes.Text, len(mockModel.DoGenerateCalls()))
 }

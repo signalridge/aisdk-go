@@ -300,6 +300,43 @@ case openaicompat.OpenCodeGoProtocolGenerateContent:
 - **対応チャンク種別:** `start`、`start-step`、`text-start` / `text-delta` / `text-end`、`reasoning-start` / `reasoning-delta` / `reasoning-end`、`tool-input-start` / `tool-input-delta` / `tool-input-available` / `tool-input-error`、`tool-output-available` / `tool-output-error`、`source-url` / `source-document`、`file`、`data-*`、`message-metadata`、`finish-step`、`finish`、`abort`、`error`、終端 `data: [DONE]`。
 - **安全なエラーマスキング:** 内部や上流のエラー詳細は既定で `DefaultUIStreamErrorMessage`（`"An error occurred."`）にマスクされ、ブラウザへの内部情報漏洩を防ぎます（`WithUIOnError` でカスタマイズ可能）。
 
+## アプリケーションのテスト
+
+すべての高レベル関数は `spec.LanguageModel`、`spec.EmbeddingModel`、`spec.RerankingModel` インターフェースを受け取るため、外部依存ゼロの [`aisdktest`](aisdktest) パッケージ（Vercel AI SDK の `ai/test` と 1:1 対応）を使って、API キーや HTTP サーバーなしで決定論的な単体テストを実行できます。
+
+- **`aisdktest.MockLanguageModel`:** V4 仕様のモックモデル。呼び出し順の `DoGenerate` / `DoStream` 応答スクリプト（またはコールバック）に加え、並行安全な `DoGenerateCalls()` / `DoStreamCalls()` で渡された `CallOptions` を検証できます。
+- **`aisdktest.MockEmbeddingModel` / `aisdktest.MockRerankingModel`:** 埋め込みとリランキングの応答スクリプトおよび呼び出し引数の記録。
+- **`aisdktest.SimulateStream` / `aisdktest.SimulateSeq`:** 初期遅延・チャンク間遅延（`WithInitialDelay`、`WithChunkDelay`）付きプル型ストリーム。goroutine リークなしで `Close` や context キャンセルに即時応答します。
+- **`aisdktest.MockID` / `aisdktest.MockValues`:** 再現可能なテストアサーションのための決定論的 ID・値ジェネレータ。
+
+```go
+mockModel := aisdktest.NewMockLanguageModel(
+	aisdktest.WithGenerateResults(
+		aisdktest.ToolCallResult(spec.ToolCallPart{
+			ToolCallID: aisdktest.MockID("call-")(),
+			ToolName:   "get_weather",
+			Input:      json.RawMessage(`{"city":"Kyoto"}`),
+		}),
+		aisdktest.TextResult("Kyoto is 21.5C."),
+	),
+	aisdktest.WithStreamText([]string{"Go ", "tests ", "fast."}),
+)
+
+testRes, err := aisdk.GenerateText(ctx, mockModel,
+	aisdk.WithPrompt("What is the weather in Kyoto?"),
+	aisdk.WithTools(weatherTool),
+	aisdk.WithMaxSteps(4),
+)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(testRes.Text, len(mockModel.DoGenerateCalls()))
+```
+
+下流アプリケーションでの完全な単体テスト例は [`examples/testing-app/assistant_test.go`](examples/testing-app/assistant_test.go) を参照してください。
+
+Go の外部依存を増やさずに実サーバー準拠のプロトコル、カオス障害（`Retry-After` 付き 429、500、不正 JSON、ストリーム途中切断）、モデル異常挙動（不正ツール引数、未知ツール、スキーマ違反など）、リクエストジャーナル、生 SSE パススルーを検証するため、[`aimock`](https://github.com/CopilotKit/aimock) を使ったオプトインの準拠テストスイート（`//go:build aimock`、`make test-aimock`）も備えています。
+
 ## 他アプローチとの比較と位置づけ
 
 | アプローチ | 外部依存 | 環境変数 / HTTP ポリシー | 特徴とトレードオフ |
@@ -324,7 +361,7 @@ LLM 呼び出しのレイテンシはモデル推論とネットワーク往復�
 - [リポジトリ構造・Go エコシステム監査](docs/structure.md)
 - [アーキテクチャ・V4 設計仕様書](docs/design.md)
 - [実装・カバレッジ検証レポート](docs/report.md)
-- [クイックスタート CLI サンプル](examples/quickstart/main.go) · [`useChat` UI Message Stream サーバーサンプル](examples/uistream-server/main.go)
+- [クイックスタート CLI サンプル](examples/quickstart/main.go) · [`useChat` UI Message Stream サーバーサンプル](examples/uistream-server/main.go) · [`aisdktest` アプリテストサンプル](examples/testing-app/assistant_test.go)
 - [コントリビューションガイド](CONTRIBUTING.md) · [変更履歴](CHANGELOG.md)
 
 ## バージョニングと安定性
@@ -340,9 +377,11 @@ LLM 呼び出しのレイテンシはモデル推論とネットワーク往復�
 コントリビューションを歓迎します。コミットメッセージおよび PR タイトルには [Conventional Commits](https://www.conventionalcommits.org/)（`feat:`、`fix:`、`perf:`、`refactor:`、`docs:`、`test:` など）を使用し、外部依存ゼロおよび `os.Getenv` 不使用の原則を維持したうえで、提出前に検証スイートを実行してください。
 
 ```bash
-make check       # gofmt、CGO_ENABLED=0 go vet、CGO_ENABLED=0 go test
-make test-race   # go test -race -cover ./...
-make vet-cross   # darwin/linux/windows x amd64/arm64 での CGO_ENABLED=0 go vet
+make check           # gofmt、CGO_ENABLED=0 go vet、CGO_ENABLED=0 go test
+make test-race       # go test -race -cover ./...
+make test-aimock     # 全プロバイダ横断 aimock 準拠テスト（-tags=aimock）
+make check-cassettes # カセット・フィクスチャに鍵・Cookie・追跡 ID がないことを検証
+make vet-cross       # darwin/linux/windows x amd64/arm64 での CGO_ENABLED=0 go vet
 ```
 
 詳細は [`CONTRIBUTING.md`](CONTRIBUTING.md) を参照してください。

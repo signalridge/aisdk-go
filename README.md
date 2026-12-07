@@ -300,6 +300,43 @@ case openaicompat.OpenCodeGoProtocolGenerateContent:
 - **Streamed chunk types:** `start`, `start-step`, `text-start` / `text-delta` / `text-end`, `reasoning-start` / `reasoning-delta` / `reasoning-end`, `tool-input-start` / `tool-input-delta` / `tool-input-available` / `tool-input-error`, `tool-output-available` / `tool-output-error`, `source-url` / `source-document`, `file`, `data-*`, `message-metadata`, `finish-step`, `finish`, `abort`, `error`, and terminal `data: [DONE]`.
 - **Safe error masking:** internal provider/transport errors are masked to `DefaultUIStreamErrorMessage` (`"An error occurred."`) unless customized via `WithUIOnError`, preventing accidental leakage of upstream error bodies to browser clients.
 
+## Testing your app
+
+Because every high-level function accepts a `spec.LanguageModel`, `spec.EmbeddingModel`, or `spec.RerankingModel` interface, you can unit-test your application logic without API keys or an HTTP server using the zero-dependency [`aisdktest`](aisdktest) package (1:1 with Vercel AI SDK's `ai/test`):
+
+- **`aisdktest.MockLanguageModel`:** V4 mock model with scripted per-call `DoGenerate` / `DoStream` results (or custom callbacks) and concurrency-safe `DoGenerateCalls()` / `DoStreamCalls()` inspection.
+- **`aisdktest.MockEmbeddingModel` & `aisdktest.MockRerankingModel`:** scripted embeddings and rankings with captured call options.
+- **`aisdktest.SimulateStream` & `aisdktest.SimulateSeq`:** pull-based delayed streams (`WithInitialDelay`, `WithChunkDelay`) with zero goroutine leaks and immediate cancellation on `Close` or context cancel.
+- **`aisdktest.MockID` & `aisdktest.MockValues`:** deterministic ID and value generators for reproducible assertions.
+
+```go
+mockModel := aisdktest.NewMockLanguageModel(
+	aisdktest.WithGenerateResults(
+		aisdktest.ToolCallResult(spec.ToolCallPart{
+			ToolCallID: aisdktest.MockID("call-")(),
+			ToolName:   "get_weather",
+			Input:      json.RawMessage(`{"city":"Kyoto"}`),
+		}),
+		aisdktest.TextResult("Kyoto is 21.5C."),
+	),
+	aisdktest.WithStreamText([]string{"Go ", "tests ", "fast."}),
+)
+
+testRes, err := aisdk.GenerateText(ctx, mockModel,
+	aisdk.WithPrompt("What is the weather in Kyoto?"),
+	aisdk.WithTools(weatherTool),
+	aisdk.WithMaxSteps(4),
+)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(testRes.Text, len(mockModel.DoGenerateCalls()))
+```
+
+See the complete downstream unit-test example in [`examples/testing-app/assistant_test.go`](examples/testing-app/assistant_test.go).
+
+For wire-level provider conformance testing against realistic provider protocols, chaos (429 with `Retry-After`, 500, malformed JSON, mid-stream disconnects), model misbehavior, request journaling, and raw SSE passthrough without adding any Go dependency, `aisdk-go` also includes an opt-in [`aimock`](https://github.com/CopilotKit/aimock) conformance suite (`//go:build aimock`, run via `make test-aimock`).
+
 ## Comparison and positioning
 
 | Approach | Dependencies | Env / HTTP policy | Positioning & trade-offs |
@@ -324,7 +361,7 @@ Because LLM generation latency is dominated by upstream model inference and netw
 - [Repository structure & Go ecosystem audit](docs/structure.md)
 - [Architecture & V4 design specification](docs/design.md)
 - [Implementation & coverage report](docs/report.md)
-- [Quickstart CLI example](examples/quickstart/main.go) · [`useChat` UI Message Stream server example](examples/uistream-server/main.go)
+- [Quickstart CLI example](examples/quickstart/main.go) · [`useChat` UI Message Stream server example](examples/uistream-server/main.go) · [`aisdktest` app testing example](examples/testing-app/assistant_test.go)
 - [Contributing guide](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 ## Versioning and stability
@@ -340,9 +377,11 @@ Because LLM generation latency is dominated by upstream model inference and netw
 Contributions are welcome. Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `test:`, etc.) for commit messages and pull request titles, preserve the zero-dependency and no-`os.Getenv` invariants, and run the verification suite before submitting:
 
 ```bash
-make check       # gofmt, CGO_ENABLED=0 go vet, CGO_ENABLED=0 go test
-make test-race   # go test -race -cover ./...
-make vet-cross   # CGO_ENABLED=0 go vet across darwin/linux/windows x amd64/arm64
+make check           # gofmt, CGO_ENABLED=0 go vet, CGO_ENABLED=0 go test
+make test-race       # go test -race -cover ./...
+make test-aimock     # cross-provider aimock conformance suite (-tags=aimock)
+make check-cassettes # verify cassettes & fixtures contain no keys, cookies, or trace IDs
+make vet-cross       # CGO_ENABLED=0 go vet across darwin/linux/windows x amd64/arm64
 ```
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for full workflow and release-automation details.
