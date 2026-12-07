@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/responses",
+        "headers": {
+          "Authorization": ["REDACTED"],
+          "Content-Type": ["application/json"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": "{\"id\":\"resp_001\",\"model\":\"gpt-5-mini\",\"created_at\":1765000002,\"status\":\"completed\",\"output\":[{\"id\":\"rs_1\",\"type\":\"reasoning\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"Analyzed PDF.\"}]},{\"id\":\"msg_1\",\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"Summary complete.\",\"annotations\":[{\"type\":\"url_citation\",\"url\":\"https://arxiv.org/abs/2401.00001\",\"title\":\"Paper\"}]}]},{\"id\":\"fc_1\",\"type\":\"function_call\",\"call_id\":\"call_r1\",\"name\":\"save_note\",\"arguments\":\"{\\\"id\\\":1}\"}],\"usage\":{\"input_tokens\":100,\"output_tokens\":40,\"total_tokens\":140,\"input_tokens_details\":{\"cached_tokens\":20},\"output_tokens_details\":{\"reasoning_tokens\":15}}}"
+      }
+    }
+  ]
+}

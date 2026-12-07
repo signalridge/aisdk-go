@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/zen/go/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 512,
+          "messages": [
+            {
+              "content": "Count from 1 to 10 separated by commas.",
+              "role": "user"
+            }
+          ],
+          "model": "deepseek-v4.1-flash",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": [
+            "no-cache"
+          ],
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "text/event-stream"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=9, upstream;dur=964, total;dur=973"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "deepseek-v4.1-flash"
+          ]
+        },
+        "body": "data: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\"We\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" need answer simple\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\". Need comply exactly\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" maybe\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" \\\"1,\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" 2, 3,\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" 4, 5,\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" 6, 7,\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" 8, 9,\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"reasoning_content\":\" 10\\\". \\n\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"content\":\"1, 2, \"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"content\":\"3, 4, \"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"content\":\"5, 6, \"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"content\":\"7, 8, \"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"delta\":{\"content\":\"9, 10\"}}]}\n\ndata: {\"id\":\"REDACTED\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"delta\":{}}],\"usage\":{\"prompt_tokens\":41,\"completion_tokens\":70,\"total_tokens\":111,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":40},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00004815,\"allowance\":0.00002889,\"tokens\":{\"input\":41,\"output\":70,\"reasoning\":40,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}\n\ndata: [DONE]\n\n"
+      }
+    }
+  ]
+}

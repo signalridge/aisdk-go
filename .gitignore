@@ -1,0 +1,4 @@
+.cache/
+*.test
+*.out
+coverage.txt

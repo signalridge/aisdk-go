@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "headers": {
+          "Content-Type": ["application/json"],
+          "X-Goog-Api-Key": ["REDACTED"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": "{\"responseId\":\"gem_1\",\"modelVersion\":\"gemini-2.5-flash\",\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":[{\"thought\":true,\"text\":\"Reading PDF...\",\"thoughtSignature\":\"tsig_1\"},{\"text\":\"{\\\"title\\\":\\\"Paper\\\",\\\"pages\\\":8}\"}]},\"groundingMetadata\":{\"groundingChunks\":[{\"web\":{\"uri\":\"https://arxiv.org/abs/2401.00001\",\"title\":\"ArXiv\"}}]}}],\"usageMetadata\":{\"promptTokenCount\":120,\"candidatesTokenCount\":15,\"thoughtsTokenCount\":25,\"totalTokenCount\":160,\"cachedContentTokenCount\":40}}"
+      }
+    }
+  ]
+}

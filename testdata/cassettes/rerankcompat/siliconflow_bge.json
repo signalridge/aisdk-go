@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.siliconflow.cn/v1/rerank",
+        "headers": {
+          "Authorization": ["REDACTED"],
+          "Content-Type": ["application/json"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": "{\"id\":\"sf_1\",\"results\":[{\"index\":1,\"relevance_score\":0.99,\"document\":{\"text\":\"Paris is the capital of France.\"}},{\"index\":0,\"relevance_score\":0.02,\"document\":{\"text\":\"Carrots are healthy.\"}}],\"tokens\":{\"input_tokens\":45,\"output_tokens\":0}}"
+      }
+    }
+  ]
+}

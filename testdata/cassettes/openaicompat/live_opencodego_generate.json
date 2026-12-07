@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/zen/go/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 512,
+          "messages": [
+            {
+              "content": "Reply with exactly the single word: PONG",
+              "role": "user"
+            }
+          ],
+          "model": "deepseek-v4.1-flash"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=226, upstream;dur=906, total;dur=1132"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "deepseek-v4.1-flash"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"PONG\",\"reasoning_content\":\"The user wants exactly the single word \\\"PONG\\\".\"}}],\"usage\":{\"prompt_tokens\":39,\"completion_tokens\":15,\"total_tokens\":54,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":11},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00001485,\"allowance\":0.00000891,\"tokens\":{\"input\":39,\"output\":15,\"reasoning\":11,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}

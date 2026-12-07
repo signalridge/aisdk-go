@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/zen/go/v1/chat/completions",
+        "headers": {
+          "Authorization": ["REDACTED"],
+          "Content-Type": ["application/json"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["text/event-stream"]
+        },
+        "body": "data: {\"id\":\"ocg-1\",\"created\":1765000200,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"Planning \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"ocg-1\",\"created\":1765000200,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"answer\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"ocg-1\",\"created\":1765000200,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello from OpenCode Go!\"},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"ocg-1\",\"choices\":[],\"usage\":{\"prompt_tokens\":15,\"completion_tokens\":10,\"total_tokens\":25}}\n\ndata: [DONE]\n\n"
+      }
+    }
+  ]
+}

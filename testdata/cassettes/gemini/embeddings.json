@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent",
+        "headers": {
+          "Content-Type": ["application/json"],
+          "X-Goog-Api-Key": ["REDACTED"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": "{\"embedding\":{\"values\":[0.1,0.2,0.3]}}"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:batchEmbedContents",
+        "headers": {
+          "Content-Type": ["application/json"],
+          "X-Goog-Api-Key": ["REDACTED"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": "{\"embeddings\":[{\"values\":[0.4,0.5]},{\"values\":[0.6,0.7]}]}"
+      }
+    }
+  ]
+}

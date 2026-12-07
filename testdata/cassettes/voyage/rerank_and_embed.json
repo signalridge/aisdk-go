@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.voyageai.com/v1/rerank",
+        "headers": {
+          "Authorization": ["REDACTED"],
+          "Content-Type": ["application/json"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": "{\"object\":\"list\",\"model\":\"rerank-2.5\",\"data\":[{\"index\":1,\"relevance_score\":0.94,\"document\":\"Paris is the capital.\"},{\"index\":0,\"relevance_score\":0.09,\"document\":\"Berlin is in Germany.\"}],\"usage\":{\"total_tokens\":42}}"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.voyageai.com/v1/embeddings",
+        "headers": {
+          "Authorization": ["REDACTED"],
+          "Content-Type": ["application/json"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": "{\"model\":\"voyage-3.5\",\"data\":[{\"index\":0,\"embedding\":[0.2,0.8]}],\"usage\":{\"total_tokens\":7}}"
+      }
+    }
+  ]
+}

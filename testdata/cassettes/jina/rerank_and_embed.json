@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.jina.ai/v1/rerank",
+        "headers": {
+          "Authorization": ["REDACTED"],
+          "Content-Type": ["application/json"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": "{\"model\":\"jina-reranker-v2-base-multilingual\",\"usage\":{\"total_tokens\":84},\"results\":[{\"index\":1,\"relevance_score\":0.98,\"document\":{\"text\":\"Paris is the capital of France.\"}},{\"index\":0,\"relevance_score\":0.05,\"document\":{\"text\":\"Carrots are orange.\"}}]}"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.jina.ai/v1/embeddings",
+        "headers": {
+          "Authorization": ["REDACTED"],
+          "Content-Type": ["application/json"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": "{\"model\":\"jina-embeddings-v3\",\"data\":[{\"index\":0,\"embedding\":[0.5,0.6]}],\"usage\":{\"total_tokens\":5}}"
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:11434/api/chat",
+        "headers": {
+          "Content-Type": ["application/json"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/x-ndjson"]
+        },
+        "body": "{\"model\":\"qwen3:8b\",\"message\":{\"role\":\"assistant\",\"thinking\":\"Need weather\"},\"done\":false}\n{\"model\":\"qwen3:8b\",\"message\":{\"role\":\"assistant\",\"content\":\"Looking up...\"},\"done\":false}\n{\"model\":\"qwen3:8b\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_weather\",\"arguments\":{\"city\":\"Sapporo\"}}}]},\"done\":false}\n{\"model\":\"qwen3:8b\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":18,\"eval_count\":11}\n"
+      }
+    }
+  ]
+}

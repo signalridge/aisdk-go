@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version: ["1.26.x", "1.27.x"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ matrix.go-version }}
+          check-latest: true
+          cache: true
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: Verify bun runtime for UI stream conformance
+        run: bun --version
+      - name: Check formatting
+        run: make fmt
+      - name: Vet and test with race detector
+        run: |
+          CGO_ENABLED=0 go vet ./...
+          go test -race -cover ./...
+      - name: Cross-platform CGO_ENABLED=0 vet matrix
+        run: make vet-cross
+
+  api-compat:
+    name: API Compatibility (gorelease)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: true
+      - name: Check API compatibility with gorelease
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GOPRIVATE: github.com/signalridge/*
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          latest_tag=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' | head -n 1 || true)
+          if [ -z "$latest_tag" ]; then
+            echo "No release tag found yet; skipping gorelease API compatibility check." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          major="${latest_tag#v}"
+          major="${major%%.*}"
+
+          gitconfig=$(mktemp)
+          trap 'rm -f "$gitconfig"' EXIT
+          git config --file "$gitconfig" \
+            "url.https://x-access-token:${GITHUB_TOKEN}@github.com/.insteadOf" \
+            "https://github.com/"
+          export GIT_CONFIG_GLOBAL="$gitconfig"
+          export GIT_TERMINAL_PROMPT=0
+
+          set +e
+          output=$(go run golang.org/x/exp/cmd/gorelease@latest -base="$latest_tag" 2>&1)
+          status=$?
+          set -e
+
+          printf '%s\n' "$output"
+
+          suggested=$(grep -E '^Suggested version:' <<<"$output" || true)
+          {
+            printf '### gorelease API Compatibility Check\n\n'
+            printf -- '- Base tag: %s\n' "\`$latest_tag\`"
+            if [ -n "$suggested" ]; then
+              printf -- '- %s\n' "$suggested"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          has_incompat=false
+          if grep -qiE 'incompatible changes|cannot suggest' <<<"$output"; then
+            has_incompat=true
+          fi
+
+          if [ "$major" -ge 1 ]; then
+            if [ "$has_incompat" = "true" ] || [ "$status" -ne 0 ]; then
+              printf '::error::Incompatible API changes or gorelease failure against %s (major >= 1).\n' "$latest_tag"
+              exit 1
+            fi
+          else
+            if [ "$has_incompat" = "true" ]; then
+              printf '::warning::Incompatible API changes detected against %s (allowed in v0).\n' "$latest_tag"
+            elif [ "$status" -ne 0 ]; then
+              printf '::error::gorelease failed against %s.\n' "$latest_tag"
+              exit "$status"
+            fi
+          fi

@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://opencode.ai/zen/go/v1/chat/completions",
+        "headers": {
+          "Authorization": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "User-Agent": [
+            "aisdk-go-live-test/0.1.0"
+          ],
+          "X-Opencode-Session": [
+            "REDACTED"
+          ]
+        },
+        "body": {
+          "max_tokens": 1024,
+          "messages": [
+            {
+              "content": "Extract structured metadata from this paper abstract:\n\nTitle: Sparse-Route Indexing for Sub-Millisecond Multi-Vector Retrieval (arXiv:2604.01982)\nAbstract: Modern retrieval-augmented systems increasingly represent each document with dozens of token-level embeddings, causing memory bandwidth bottlenecks during late-interaction scoring. We introduce Sparse-Route Indexing (SRI), a two-stage hybrid layout combining learned term-routing gates with product-quantized residual blocks. Across three multilingual retrieval benchmarks, SRI achieves 98.4% recall@10 while reducing median query latency by 4.3x and cutting index RAM footprint by 62% compared to uncompressed multi-vector baselines.",
+              "role": "user"
+            }
+          ],
+          "model": "deepseek-v4.1-flash",
+          "response_format": {
+            "json_schema": {
+              "name": "response",
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "domain": {
+                    "description": "Research subfield",
+                    "type": "string"
+                  },
+                  "methods": {
+                    "description": "Key techniques introduced",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "metrics": {
+                    "description": "Quantitative results mentioned",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "description": "Benchmark or metric name",
+                          "type": "string"
+                        },
+                        "value": {
+                          "description": "Reported numeric score or speedup",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "value"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "title": {
+                    "description": "Short title",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "domain",
+                  "methods",
+                  "metrics",
+                  "title"
+                ],
+                "type": "object"
+              },
+              "strict": true
+            },
+            "type": "json_schema"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cf-Placement": [
+            "REDACTED"
+          ],
+          "Cf-Ray": [
+            "REDACTED"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Date": [
+            "REDACTED"
+          ],
+          "Server": [
+            "cloudflare"
+          ],
+          "Server-Timing": [
+            "gateway;dur=12, upstream;dur=7561, total;dur=7573"
+          ],
+          "X-Opencode-Log-Id": [
+            "REDACTED"
+          ],
+          "X-Zen-Model": [
+            "deepseek-v4.1-flash"
+          ]
+        },
+        "body": "{\"id\":\"REDACTED\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"domain\\\": \\\"multi-vector retrieval / retrieval-augmented systems\\\",\\n  \\\"methods\\\": [\\n    \\\"Sparse-Route Indexing (SRI)\\\",\\n    \\\"two-stage hybrid layout\\\",\\n    \\\"learned term-routing gates\\\",\\n    \\\"product-quantized residual blocks\\\"\\n  ],\\n  \\\"metrics\\\": [\\n    {\\n      \\\"name\\\": \\\"recall@10\\\",\\n      \\\"value\\\": \\\"98.4%\\\"\\n    },\\n    {\\n      \\\"name\\\": \\\"median query latency\\\",\\n      \\\"value\\\": \\\"4.3x reduction\\\"\\n    },\\n    {\\n      \\\"name\\\": \\\"index RAM footprint\\\",\\n      \\\"value\\\": \\\"62% reduction\\\"\\n    }\\n  ],\\n  \\\"title\\\": \\\"Sparse-Route Indexing for Sub-Millisecond Multi-Vector Retrieval\\\"\\n}\",\"reasoning_content\":\"We need answer extract structured metadata. Need infer fields. Need parse title, authors? Abstract no authors. arXiv ID. Need maybe metadata JSON: title, authors, abstract, arxiv_id, publication date? Not in abstract. Keywords? Methods, metrics, results. Need be careful not hallucinate. We can provide structured metadata with fields present and note absent. Need extract from paper abstract. Title given. arXiv:2604.01982. Abstract. Need structured metadata likely: title, authors (not provided), abstract, arxiv_id, categories? no. Contributions? methods: Sparse-Route Indexing (SRI), two-stage hybrid layout, learned term-routing gates, product-quantized residual blocks. Task: multi-vector retrieval, late-interaction scoring, retrieval-augmented systems. Benchmarks: three multilingual retrieval benchmarks. Results: 98.4% recall@10, 4.3x median query latency reduction, 62% index RAM footprint reduction vs uncompressed multi-vector baselines. Problem: memory bandwidth bottlenecks. Could include keywords.\\n\\nNeed answer concise. Desired oververbose 5. Maybe include JSON. Use null for missing authors/date. Mention no author list in provided text. Should I include \\\"paper_title\\\", \\\"arxiv_id\\\", \\\"abstract\\\", \\\"authors\\\": null, \\\"keywords\\\", \\\"problem\\\", \\\"method\\\", \\\"results\\\", \\\"baselines\\\", \\\"benchmarks\\\". Structured metadata extraction.\\n\\nNeed ensure not claim \\\"publication date\\\" from arXiv ID? 2604 implies April 2026? arXiv IDs YYMM. But title says arXiv:2604.01982. Could infer submitted 2026-04, but not explicit. Better not infer or note \\\"not provided; ID suggests 2026-04\\\". Hmm structured metadata can include arxiv_id. If include date: \\\"not provided\\\". Don't hallucinate authors.\\n\\nNeed answer maybe as JSON. Let's craft. Include \\\"title\\\": exact, \\\"arxiv_id\\\": \\\"2604.01982\\\", \\\"authors\\\": [], \\\"abstract\\\": full, \\\"paper_type\\\": \\\"preprint\\\" maybe inferred from arXiv. \\\"problem\\\": \\\"memory bandwidth bottlenecks during late-interaction scoring in multi-vector retrieval\\\". \\\"method\\\": {\\\"name\\\":\\\"Sparse-Route Indexing (SRI)\\\", \\\"description\\\":\\\"two-stage hybrid layout combining learned term-routing gates with product-quantized residual blocks\\\"}. \\\"evaluation\\\": {\\\"benchmarks\\\":\\\"three multilingual retrieval benchmarks\\\", \\\"metrics\\\":[\\\"recall@10\\\",\\\"median query latency\\\",\\\"index RAM footprint\\\"], \\\"results\\\": ...}. \\\"keywords\\\": [...]. \\\"claims\\\": [...]. Need maybe \\\"baselines\\\": \\\"uncompressed multi-vector baselines\\\". \\\"comparison\\\": \\\"vs uncompressed multi-vector baselines\\\".\\n\\nNeed answer final. \\n\"}}],\"usage\":{\"prompt_tokens\":173,\"completion_tokens\":735,\"total_tokens\":908,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":571},\"cost\":0,\"opencode\":{\"billing_source\":\"go\",\"list_cost\":0.00046695,\"allowance\":0.00028017,\"tokens\":{\"input\":173,\"output\":735,\"reasoning\":571,\"cache_read\":0,\"cache_write_5m\":0,\"cache_write_1h\":0}}}}"
+      }
+    }
+  ]
+}
