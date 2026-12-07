@@ -56,4 +56,7 @@
 //   - `github.com/signalridge/aisdk-go/spec` — low-level V4 provider interfaces
 //     ([LanguageModel], [EmbeddingModel], [RerankingModel], [Provider]), sealed
 //     [ContentPart] union, and typed errors for custom provider implementations.
+//   - `github.com/signalridge/aisdk-go/aisdktest` — zero-dependency in-process
+//     test kit (`MockLanguageModel`, `MockEmbeddingModel`, `MockRerankingModel`,
+//     `SimulateStream`, `MockID`, `MockValues`) for deterministic unit tests.
 package aisdk
