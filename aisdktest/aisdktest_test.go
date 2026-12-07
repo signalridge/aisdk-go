@@ -453,3 +453,170 @@ func TestMockIDAndMockValues(t *testing.T) {
 		t.Fatalf("expected 16 captured calls, got %d", len(model.DoGenerateCalls()))
 	}
 }
+
+func TestVercelDefaultsAndNotImplemented(t *testing.T) {
+	lm := aisdktest.NewMockLanguageModel()
+	if lm.SpecVersion() != spec.SpecVersionV4 || lm.Provider() != "mock-provider" || lm.ModelID() != "mock-model-id" {
+		t.Fatalf("language defaults mismatch: %s %s %s", lm.SpecVersion(), lm.Provider(), lm.ModelID())
+	}
+	if _, err := lm.DoGenerate(context.Background(), spec.CallOptions{}); !errors.Is(err, aisdktest.ErrNotImplemented) {
+		t.Fatalf("unconfigured DoGenerate err = %v, want ErrNotImplemented", err)
+	}
+	if _, err := lm.DoStream(context.Background(), spec.CallOptions{}); !errors.Is(err, aisdktest.ErrNotImplemented) {
+		t.Fatalf("unconfigured DoStream err = %v, want ErrNotImplemented", err)
+	}
+
+	em := aisdktest.NewMockEmbeddingModel()
+	if em.SpecVersion() != spec.SpecVersionV4 || em.Provider() != "mock-provider" || em.ModelID() != "mock-model-id" {
+		t.Fatalf("embedding defaults mismatch: %s %s %s", em.SpecVersion(), em.Provider(), em.ModelID())
+	}
+	if em.MaxEmbeddingsPerCall() != 1 || em.SupportsParallelCalls() {
+		t.Fatalf("embedding Vercel defaults mismatch: max=%d parallel=%v (want 1, false)", em.MaxEmbeddingsPerCall(), em.SupportsParallelCalls())
+	}
+	if _, err := em.DoEmbed(context.Background(), spec.EmbedOptions{Values: []string{"x"}}); !errors.Is(err, aisdktest.ErrNotImplemented) {
+		t.Fatalf("unconfigured DoEmbed err = %v, want ErrNotImplemented", err)
+	}
+	if unlimited := aisdktest.NewMockEmbeddingModel(aisdktest.WithMaxEmbeddingsPerCall(-1)); unlimited.MaxEmbeddingsPerCall() != 0 {
+		t.Fatalf("unlimited MaxEmbeddingsPerCall = %d, want 0", unlimited.MaxEmbeddingsPerCall())
+	}
+
+	rm := aisdktest.NewMockRerankingModel()
+	if rm.SpecVersion() != spec.SpecVersionV4 || rm.Provider() != "mock-provider" || rm.ModelID() != "mock-model-id" {
+		t.Fatalf("rerank defaults mismatch: %s %s %s", rm.SpecVersion(), rm.Provider(), rm.ModelID())
+	}
+	if _, err := rm.DoRerank(context.Background(), spec.RerankOptions{}); !errors.Is(err, aisdktest.ErrNotImplemented) {
+		t.Fatalf("unconfigured DoRerank err = %v, want ErrNotImplemented", err)
+	}
+}
+
+func TestSingleValueRepeatingSemantics(t *testing.T) {
+	lm := aisdktest.NewMockLanguageModel(
+		aisdktest.WithGenerateResult(aisdktest.TextResult("always")),
+		aisdktest.WithStreamResponse(aisdktest.StreamResponse{
+			Parts: aisdktest.TextStreamParts("re", "peat"),
+		}),
+	)
+	for i := range 3 {
+		res, err := aisdk.GenerateText(context.Background(), lm, aisdk.WithPrompt("p"))
+		if err != nil || res.Text != "always" {
+			t.Fatalf("repeat generate %d: res=%v err=%v", i, res, err)
+		}
+		st, err := aisdk.StreamText(context.Background(), lm, aisdk.WithPrompt("p"))
+		if err != nil {
+			t.Fatalf("repeat stream %d init: %v", i, err)
+		}
+		sRes, err := st.Result()
+		_ = st.Close()
+		if err != nil || sRes.Text != "repeat" {
+			t.Fatalf("repeat stream %d: res=%v err=%v", i, sRes, err)
+		}
+	}
+
+	em := aisdktest.NewMockEmbeddingModel(
+		aisdktest.WithEmbedResult(aisdktest.EmbedVectorsResult([]float64{1.0, 2.0})),
+	)
+	for i := range 3 {
+		res, err := aisdk.Embed(context.Background(), em, "v")
+		if err != nil || len(res.Embedding) != 2 || res.Embedding[0] != 1.0 {
+			t.Fatalf("repeat embed %d: res=%v err=%v", i, res, err)
+		}
+	}
+
+	rm := aisdktest.NewMockRerankingModel(
+		aisdktest.WithRerankResult(&spec.RerankResult{
+			Ranking: []spec.RankedResult{{Index: 0, RelevanceScore: 0.9}},
+		}),
+	)
+	for i := range 3 {
+		res, err := aisdk.RerankStrings(context.Background(), rm, "q", []string{"doc"})
+		if err != nil || len(res.Ranking) != 1 || res.Ranking[0].RelevanceScore != 0.9 {
+			t.Fatalf("repeat rerank %d: res=%v err=%v", i, res, err)
+		}
+	}
+}
+
+func TestCapturedOptionsDeepCloneIsolation(t *testing.T) {
+	maxTok := 128
+	temp := 0.5
+	strict := true
+	nested := map[string]any{"effort": "high"}
+	provOpts := spec.ProviderOptions{"anthropic": {"thinking": nested}}
+	schemaBytes := json.RawMessage(`{"type":"object"}`)
+	opts := spec.CallOptions{
+		Prompt:          []spec.Message{{Role: spec.RoleUser, Content: spec.ContentParts{spec.Text("hi")}, ProviderOptions: provOpts}},
+		MaxOutputTokens: &maxTok,
+		Temperature:     &temp,
+		ResponseFormat:  &spec.ResponseFormat{Type: spec.ResponseFormatJSON, Schema: schemaBytes, Strict: &strict},
+		Headers:         map[string]string{"X-Test": "original"},
+		ProviderOptions: provOpts,
+	}
+
+	lm := aisdktest.NewMockLanguageModel(aisdktest.WithGenerateResult(aisdktest.TextResult("ok")))
+	if _, err := lm.DoGenerate(context.Background(), opts); err != nil {
+		t.Fatalf("DoGenerate error: %v", err)
+	}
+
+	// Mutate caller-owned pointers, maps, and slices after the call.
+	maxTok = 999
+	temp = 1.9
+	strict = false
+	nested["effort"] = "mutated"
+	opts.Headers["X-Test"] = "mutated"
+	schemaBytes[0] = 'X'
+
+	captured := lm.DoGenerateCalls()
+	if len(captured) != 1 {
+		t.Fatalf("captured = %d, want 1", len(captured))
+	}
+	c := captured[0]
+	if *c.MaxOutputTokens != 128 || *c.Temperature != 0.5 || !*c.ResponseFormat.Strict {
+		t.Fatalf("pointer fields mutated: maxTok=%d temp=%v strict=%v", *c.MaxOutputTokens, *c.Temperature, *c.ResponseFormat.Strict)
+	}
+	if string(c.ResponseFormat.Schema) != `{"type":"object"}` {
+		t.Fatalf("schema bytes mutated: %q", string(c.ResponseFormat.Schema))
+	}
+	if c.Headers["X-Test"] != "original" {
+		t.Fatalf("headers mutated: %v", c.Headers)
+	}
+	gotThinking, _ := c.ProviderOptions.Get("anthropic", "thinking")
+	if tm, ok := gotThinking.(map[string]any); !ok || tm["effort"] != "high" {
+		t.Fatalf("nested ProviderOptions mutated: %#v", gotThinking)
+	}
+
+	// Same deep-clone check for EmbedOptions and RerankOptions.
+	dims := 256
+	embOpts := spec.EmbedOptions{
+		Values:          []string{"a"},
+		Dimensions:      &dims,
+		ProviderOptions: spec.ProviderOptions{"openai": {"nested": map[string]any{"k": "v"}}},
+	}
+	em := aisdktest.NewMockEmbeddingModel(aisdktest.WithEmbedResult(aisdktest.EmbedVectorsResult([]float64{0.1})))
+	if _, err := em.DoEmbed(context.Background(), embOpts); err != nil {
+		t.Fatalf("DoEmbed error: %v", err)
+	}
+	dims = 12
+	embOpts.ProviderOptions["openai"]["nested"].(map[string]any)["k"] = "mutated"
+	ec := em.DoEmbedCalls()[0]
+	if *ec.Dimensions != 256 || ec.ProviderOptions["openai"]["nested"].(map[string]any)["k"] != "v" {
+		t.Fatalf("captured EmbedOptions mutated: dims=%d opts=%#v", *ec.Dimensions, ec.ProviderOptions)
+	}
+
+	topN := 5
+	rrOpts := spec.RerankOptions{
+		Query:           "q",
+		Documents:       []spec.RerankDocument{{JSON: json.RawMessage(`{"a":1}`)}},
+		TopN:            &topN,
+		ProviderOptions: spec.ProviderOptions{"cohere": {"nested": map[string]any{"k": "v"}}},
+	}
+	rm := aisdktest.NewMockRerankingModel(aisdktest.WithRerankResult(&spec.RerankResult{}))
+	if _, err := rm.DoRerank(context.Background(), rrOpts); err != nil {
+		t.Fatalf("DoRerank error: %v", err)
+	}
+	topN = 99
+	rrOpts.Documents[0].JSON[0] = 'X'
+	rrOpts.ProviderOptions["cohere"]["nested"].(map[string]any)["k"] = "mutated"
+	rc := rm.DoRerankCalls()[0]
+	if *rc.TopN != 5 || string(rc.Documents[0].JSON) != `{"a":1}` || rc.ProviderOptions["cohere"]["nested"].(map[string]any)["k"] != "v" {
+		t.Fatalf("captured RerankOptions mutated: topN=%d doc=%q opts=%#v", *rc.TopN, string(rc.Documents[0].JSON), rc.ProviderOptions)
+	}
+}

@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	defaultProviderName  = "mock-provider"
-	defaultLanguageModel = "mock-model-id"
+	defaultProviderName = "mock-provider"
+	defaultModelID      = "mock-model-id"
 )
 
 // DefaultCapabilities returns a permissive V4 [spec.ModelCapabilities] suitable
@@ -46,13 +46,18 @@ type StreamResponse struct {
 }
 
 // MockLanguageModel is a concurrency-safe, in-process [spec.LanguageModel]
-// implementation for the V4 specification.
+// implementation for the V4 specification, mirroring Vercel AI SDK's
+// MockLanguageModelV4.
 //
-// Responses can be supplied either dynamically via DoGenerateFunc / DoStreamFunc
-// or as ordered per-call slices via GenerateResponses / StreamResponses (or the
-// corresponding [NewMockLanguageModel] options). Every invocation records its
-// [spec.CallOptions] for later inspection via [MockLanguageModel.DoGenerateCalls]
-// and [MockLanguageModel.DoStreamCalls].
+// Dispatch precedence for DoGenerate / DoStream:
+//  1. DoGenerateFunc / DoStreamFunc callback, when non-nil.
+//  2. GenerateResponses / StreamResponses ordered per-call slice, when non-empty.
+//  3. DefaultGenerate / DefaultStream repeating single value, when non-nil.
+//  4. Otherwise returns [ErrNotImplemented].
+//
+// Every invocation records a deep copy of its [spec.CallOptions] for later
+// inspection via [MockLanguageModel.DoGenerateCalls] and
+// [MockLanguageModel.DoStreamCalls].
 type MockLanguageModel struct {
 	ProviderName      string
 	Model             string
@@ -61,6 +66,8 @@ type MockLanguageModel struct {
 	DoGenerateFunc func(ctx context.Context, opts spec.CallOptions) (*spec.GenerateResult, error)
 	DoStreamFunc   func(ctx context.Context, opts spec.CallOptions) (*spec.StreamResult, error)
 
+	DefaultGenerate   *GenerateResponse
+	DefaultStream     *StreamResponse
 	GenerateResponses []GenerateResponse
 	StreamResponses   []StreamResponse
 
@@ -118,14 +125,29 @@ func WithDoStream(fn func(ctx context.Context, opts spec.CallOptions) (*spec.Str
 	return func(m *MockLanguageModel) { m.DoStreamFunc = fn }
 }
 
-// WithGenerateResponses appends scripted per-call outcomes for DoGenerate.
+// WithGenerateResponse configures a single repeating outcome returned on every
+// DoGenerate call, mirroring Vercel AI SDK's single-result doGenerate form.
+func WithGenerateResponse(resp GenerateResponse) LanguageModelOption {
+	return func(m *MockLanguageModel) {
+		r := resp
+		m.DefaultGenerate = &r
+	}
+}
+
+// WithGenerateResult configures a single repeating successful result returned
+// on every DoGenerate call.
+func WithGenerateResult(result *spec.GenerateResult) LanguageModelOption {
+	return WithGenerateResponse(GenerateResponse{Result: result})
+}
+
+// WithGenerateResponses appends ordered per-call outcomes for DoGenerate.
 func WithGenerateResponses(responses ...GenerateResponse) LanguageModelOption {
 	return func(m *MockLanguageModel) {
 		m.GenerateResponses = append(m.GenerateResponses, responses...)
 	}
 }
 
-// WithGenerateResults appends scripted successful results for DoGenerate.
+// WithGenerateResults appends ordered per-call successful results for DoGenerate.
 func WithGenerateResults(results ...*spec.GenerateResult) LanguageModelOption {
 	return func(m *MockLanguageModel) {
 		for _, r := range results {
@@ -134,7 +156,7 @@ func WithGenerateResults(results ...*spec.GenerateResult) LanguageModelOption {
 	}
 }
 
-// WithGenerateText appends one plain-text DoGenerate response per string.
+// WithGenerateText appends one ordered plain-text DoGenerate response per string.
 func WithGenerateText(texts ...string) LanguageModelOption {
 	return func(m *MockLanguageModel) {
 		for _, text := range texts {
@@ -143,14 +165,28 @@ func WithGenerateText(texts ...string) LanguageModelOption {
 	}
 }
 
-// WithStreamResponses appends scripted per-call outcomes for DoStream.
+// WithStreamResponse configures a single repeating outcome returned on every
+// DoStream call, mirroring Vercel AI SDK's single-result doStream form. When
+// resp.Parts is supplied (with resp.Result == nil), each call creates a fresh
+// [SimulateStream].
+func WithStreamResponse(resp StreamResponse) LanguageModelOption {
+	return func(m *MockLanguageModel) {
+		r := resp
+		if resp.Parts != nil {
+			r.Parts = append([]spec.StreamPart(nil), resp.Parts...)
+		}
+		m.DefaultStream = &r
+	}
+}
+
+// WithStreamResponses appends ordered per-call outcomes for DoStream.
 func WithStreamResponses(responses ...StreamResponse) LanguageModelOption {
 	return func(m *MockLanguageModel) {
 		m.StreamResponses = append(m.StreamResponses, responses...)
 	}
 }
 
-// WithStreamParts appends scripted [spec.StreamPart] slices for DoStream.
+// WithStreamParts appends ordered scripted [spec.StreamPart] slices for DoStream.
 func WithStreamParts(streams ...[]spec.StreamPart) LanguageModelOption {
 	return func(m *MockLanguageModel) {
 		for _, parts := range streams {
@@ -160,8 +196,8 @@ func WithStreamParts(streams ...[]spec.StreamPart) LanguageModelOption {
 	}
 }
 
-// WithStreamText appends scripted text streams for DoStream, one stream per
-// slice of text deltas.
+// WithStreamText appends ordered scripted text streams for DoStream, one stream
+// per slice of text deltas.
 func WithStreamText(streams ...[]string) LanguageModelOption {
 	return func(m *MockLanguageModel) {
 		for _, deltas := range streams {
@@ -195,7 +231,7 @@ func (m *MockLanguageModel) ModelID() string {
 	if m.Model != "" {
 		return m.Model
 	}
-	return defaultLanguageModel
+	return defaultModelID
 }
 
 // Capabilities returns the configured capabilities or [DefaultCapabilities].
@@ -206,18 +242,19 @@ func (m *MockLanguageModel) Capabilities() spec.ModelCapabilities {
 	return DefaultCapabilities()
 }
 
-// DoGenerate records opts and dispatches to DoGenerateFunc or the next scripted
-// entry in GenerateResponses.
+// DoGenerate records a deep copy of opts and dispatches to DoGenerateFunc,
+// GenerateResponses, DefaultGenerate, or returns [ErrNotImplemented].
 func (m *MockLanguageModel) DoGenerate(ctx context.Context, opts spec.CallOptions) (*spec.GenerateResult, error) {
 	m.mu.Lock()
 	idx := m.generateIdx
 	m.generateIdx++
 	m.generateCalls = append(m.generateCalls, cloneCallOptions(opts))
 	fn := m.DoGenerateFunc
+	def := m.DefaultGenerate
+	total := len(m.GenerateResponses)
 	var (
 		hasResp bool
 		resp    GenerateResponse
-		total   = len(m.GenerateResponses)
 	)
 	if idx < total {
 		hasResp = true
@@ -233,9 +270,19 @@ func (m *MockLanguageModel) DoGenerate(ctx context.Context, opts spec.CallOption
 			return nil, err
 		}
 	}
-	if !hasResp {
-		return nil, fmt.Errorf("aisdktest: MockLanguageModel.DoGenerate called %d time(s), only %d scripted response(s) configured", idx+1, total)
+	if total > 0 {
+		if !hasResp {
+			return nil, fmt.Errorf("aisdktest: MockLanguageModel.DoGenerate called %d time(s), only %d scripted response(s) configured", idx+1, total)
+		}
+		return deliverGenerateResponse(resp)
 	}
+	if def != nil {
+		return deliverGenerateResponse(*def)
+	}
+	return nil, ErrNotImplemented
+}
+
+func deliverGenerateResponse(resp GenerateResponse) (*spec.GenerateResult, error) {
 	if resp.Err != nil {
 		return nil, resp.Err
 	}
@@ -245,20 +292,21 @@ func (m *MockLanguageModel) DoGenerate(ctx context.Context, opts spec.CallOption
 	return resp.Result, nil
 }
 
-// DoStream records opts and dispatches to DoStreamFunc or the next scripted
-// entry in StreamResponses.
+// DoStream records a deep copy of opts and dispatches to DoStreamFunc,
+// StreamResponses, DefaultStream, or returns [ErrNotImplemented].
 func (m *MockLanguageModel) DoStream(ctx context.Context, opts spec.CallOptions) (*spec.StreamResult, error) {
 	m.mu.Lock()
 	idx := m.streamIdx
 	m.streamIdx++
 	m.streamCalls = append(m.streamCalls, cloneCallOptions(opts))
 	fn := m.DoStreamFunc
+	def := m.DefaultStream
 	initialDelay := m.StreamInitialDelay
 	chunkDelay := m.StreamChunkDelay
+	total := len(m.StreamResponses)
 	var (
 		hasResp bool
 		resp    StreamResponse
-		total   = len(m.StreamResponses)
 	)
 	if idx < total {
 		hasResp = true
@@ -274,9 +322,19 @@ func (m *MockLanguageModel) DoStream(ctx context.Context, opts spec.CallOptions)
 			return nil, err
 		}
 	}
-	if !hasResp {
-		return nil, fmt.Errorf("aisdktest: MockLanguageModel.DoStream called %d time(s), only %d scripted response(s) configured", idx+1, total)
+	if total > 0 {
+		if !hasResp {
+			return nil, fmt.Errorf("aisdktest: MockLanguageModel.DoStream called %d time(s), only %d scripted response(s) configured", idx+1, total)
+		}
+		return deliverStreamResponse(ctx, resp, initialDelay, chunkDelay)
 	}
+	if def != nil {
+		return deliverStreamResponse(ctx, *def, initialDelay, chunkDelay)
+	}
+	return nil, ErrNotImplemented
+}
+
+func deliverStreamResponse(ctx context.Context, resp StreamResponse, initialDelay, chunkDelay time.Duration) (*spec.StreamResult, error) {
 	if resp.Err != nil {
 		return nil, resp.Err
 	}
@@ -294,7 +352,9 @@ func (m *MockLanguageModel) DoGenerateCalls() []spec.CallOptions {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]spec.CallOptions, len(m.generateCalls))
-	copy(out, m.generateCalls)
+	for i, c := range m.generateCalls {
+		out[i] = cloneCallOptions(c)
+	}
 	return out
 }
 
@@ -303,7 +363,9 @@ func (m *MockLanguageModel) DoStreamCalls() []spec.CallOptions {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]spec.CallOptions, len(m.streamCalls))
-	copy(out, m.streamCalls)
+	for i, c := range m.streamCalls {
+		out[i] = cloneCallOptions(c)
+	}
 	return out
 }
 
@@ -387,27 +449,45 @@ func ToolCallStreamParts(calls ...spec.ToolCallPart) []spec.StreamPart {
 
 func cloneCallOptions(opts spec.CallOptions) spec.CallOptions {
 	cp := opts
+	cp.MaxOutputTokens = clonePtr(opts.MaxOutputTokens)
+	cp.Temperature = clonePtr(opts.Temperature)
+	cp.TopP = clonePtr(opts.TopP)
+	cp.TopK = clonePtr(opts.TopK)
+	cp.PresencePenalty = clonePtr(opts.PresencePenalty)
+	cp.FrequencyPenalty = clonePtr(opts.FrequencyPenalty)
+	cp.Seed = clonePtr(opts.Seed)
 	if opts.Prompt != nil {
 		cp.Prompt = make([]spec.Message, len(opts.Prompt))
 		for i, msg := range opts.Prompt {
-			m := msg
-			if msg.Content != nil {
-				m.Content = append(spec.ContentParts(nil), msg.Content...)
+			cp.Prompt[i] = spec.Message{
+				Role:            msg.Role,
+				Content:         cloneContentParts(msg.Content),
+				ProviderOptions: cloneProviderOptions(msg.ProviderOptions),
 			}
-			cp.Prompt[i] = m
 		}
 	}
 	if opts.Tools != nil {
-		cp.Tools = append([]spec.ToolDefinition(nil), opts.Tools...)
+		cp.Tools = make([]spec.ToolDefinition, len(opts.Tools))
+		for i, td := range opts.Tools {
+			td.InputSchema = cloneRawMessage(td.InputSchema)
+			td.Strict = clonePtr(td.Strict)
+			cp.Tools[i] = td
+		}
+	}
+	if opts.ToolChoice != nil {
+		tc := *opts.ToolChoice
+		cp.ToolChoice = &tc
+	}
+	if opts.ResponseFormat != nil {
+		rf := *opts.ResponseFormat
+		rf.Schema = cloneRawMessage(rf.Schema)
+		rf.Strict = clonePtr(rf.Strict)
+		cp.ResponseFormat = &rf
 	}
 	if opts.StopSequences != nil {
 		cp.StopSequences = append([]string(nil), opts.StopSequences...)
 	}
-	if opts.Headers != nil {
-		cp.Headers = make(map[string]string, len(opts.Headers))
-		for k, v := range opts.Headers {
-			cp.Headers[k] = v
-		}
-	}
+	cp.Headers = cloneStringMap(opts.Headers)
+	cp.ProviderOptions = cloneProviderOptions(opts.ProviderOptions)
 	return cp
 }

@@ -8,8 +8,6 @@ import (
 	"github.com/signalridge/aisdk-go/spec"
 )
 
-const defaultRerankingModel = "mock-reranking-model"
-
 // RerankResponse represents a single scripted outcome for
 // [MockRerankingModel.DoRerank].
 type RerankResponse struct {
@@ -18,12 +16,15 @@ type RerankResponse struct {
 }
 
 // MockRerankingModel is a concurrency-safe, in-process [spec.RerankingModel]
-// implementation for the V4 specification.
+// implementation for the V4 specification, mirroring Vercel AI SDK's
+// MockRerankingModelV4 defaults (provider "mock-provider", modelId
+// "mock-model-id").
 type MockRerankingModel struct {
 	ProviderName string
 	Model        string
 
 	DoRerankFunc    func(ctx context.Context, opts spec.RerankOptions) (*spec.RerankResult, error)
+	DefaultRerank   *RerankResponse
 	RerankResponses []RerankResponse
 
 	mu          sync.Mutex
@@ -62,14 +63,29 @@ func WithDoRerank(fn func(ctx context.Context, opts spec.RerankOptions) (*spec.R
 	return func(m *MockRerankingModel) { m.DoRerankFunc = fn }
 }
 
-// WithRerankResponses appends scripted per-call outcomes for DoRerank.
+// WithRerankResponse configures a single repeating outcome returned on every
+// DoRerank call.
+func WithRerankResponse(resp RerankResponse) RerankingModelOption {
+	return func(m *MockRerankingModel) {
+		r := resp
+		m.DefaultRerank = &r
+	}
+}
+
+// WithRerankResult configures a single repeating successful result returned on
+// every DoRerank call.
+func WithRerankResult(result *spec.RerankResult) RerankingModelOption {
+	return WithRerankResponse(RerankResponse{Result: result})
+}
+
+// WithRerankResponses appends ordered per-call outcomes for DoRerank.
 func WithRerankResponses(responses ...RerankResponse) RerankingModelOption {
 	return func(m *MockRerankingModel) {
 		m.RerankResponses = append(m.RerankResponses, responses...)
 	}
 }
 
-// WithRerankResults appends scripted successful results for DoRerank.
+// WithRerankResults appends ordered per-call successful results for DoRerank.
 func WithRerankResults(results ...*spec.RerankResult) RerankingModelOption {
 	return func(m *MockRerankingModel) {
 		for _, r := range results {
@@ -89,26 +105,28 @@ func (m *MockRerankingModel) Provider() string {
 	return defaultProviderName
 }
 
-// ModelID returns the configured model ID or "mock-reranking-model".
+// ModelID returns the configured model ID or "mock-model-id" (matching Vercel
+// MockRerankingModelV4).
 func (m *MockRerankingModel) ModelID() string {
 	if m.Model != "" {
 		return m.Model
 	}
-	return defaultRerankingModel
+	return defaultModelID
 }
 
-// DoRerank records opts and dispatches to DoRerankFunc or the next scripted
-// entry in RerankResponses.
+// DoRerank records a deep copy of opts and dispatches to DoRerankFunc,
+// RerankResponses, DefaultRerank, or returns [ErrNotImplemented].
 func (m *MockRerankingModel) DoRerank(ctx context.Context, opts spec.RerankOptions) (*spec.RerankResult, error) {
 	m.mu.Lock()
 	idx := m.rerankIdx
 	m.rerankIdx++
 	m.rerankCalls = append(m.rerankCalls, cloneRerankOptions(opts))
 	fn := m.DoRerankFunc
+	def := m.DefaultRerank
+	total := len(m.RerankResponses)
 	var (
 		hasResp bool
 		resp    RerankResponse
-		total   = len(m.RerankResponses)
 	)
 	if idx < total {
 		hasResp = true
@@ -124,9 +142,19 @@ func (m *MockRerankingModel) DoRerank(ctx context.Context, opts spec.RerankOptio
 			return nil, err
 		}
 	}
-	if !hasResp {
-		return nil, fmt.Errorf("aisdktest: MockRerankingModel.DoRerank called %d time(s), only %d scripted response(s) configured", idx+1, total)
+	if total > 0 {
+		if !hasResp {
+			return nil, fmt.Errorf("aisdktest: MockRerankingModel.DoRerank called %d time(s), only %d scripted response(s) configured", idx+1, total)
+		}
+		return deliverRerankResponse(resp)
 	}
+	if def != nil {
+		return deliverRerankResponse(*def)
+	}
+	return nil, ErrNotImplemented
+}
+
+func deliverRerankResponse(resp RerankResponse) (*spec.RerankResult, error) {
 	if resp.Err != nil {
 		return nil, resp.Err
 	}
@@ -141,7 +169,9 @@ func (m *MockRerankingModel) DoRerankCalls() []spec.RerankOptions {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]spec.RerankOptions, len(m.rerankCalls))
-	copy(out, m.rerankCalls)
+	for i, c := range m.rerankCalls {
+		out[i] = cloneRerankOptions(c)
+	}
 	return out
 }
 
@@ -155,14 +185,16 @@ func (m *MockRerankingModel) Reset() {
 
 func cloneRerankOptions(opts spec.RerankOptions) spec.RerankOptions {
 	cp := opts
+	cp.TopN = clonePtr(opts.TopN)
+	cp.MaxChunksPerDoc = clonePtr(opts.MaxChunksPerDoc)
 	if opts.Documents != nil {
-		cp.Documents = append([]spec.RerankDocument(nil), opts.Documents...)
-	}
-	if opts.Headers != nil {
-		cp.Headers = make(map[string]string, len(opts.Headers))
-		for k, v := range opts.Headers {
-			cp.Headers[k] = v
+		cp.Documents = make([]spec.RerankDocument, len(opts.Documents))
+		for i, doc := range opts.Documents {
+			doc.JSON = cloneRawMessage(doc.JSON)
+			cp.Documents[i] = doc
 		}
 	}
+	cp.Headers = cloneStringMap(opts.Headers)
+	cp.ProviderOptions = cloneProviderOptions(opts.ProviderOptions)
 	return cp
 }
