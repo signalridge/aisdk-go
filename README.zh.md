@@ -231,6 +231,66 @@ http.HandleFunc("/api/chat", func(w http.ResponseWriter, r *http.Request) {
 | `provider/voyage` | `/v1/rerank`、`/v1/embeddings` | — | — | — | — | — | — | 支持 | 支持 |
 | `provider/rerankcompat` | 通用 `/v1/rerank`（`SiliconFlow` BGE/Qwen3、TEI、vLLM） | — | — | — | — | — | — | — | 支持 |
 
+### OpenCode Go
+
+OpenCode Go 支持通过旧版翻译网关（`https://opencode.ai/zen/go/v1`，为保持向后兼容仍作为 `openaicompat.OpenCodeGo()` 的默认地址）或各协议原生推理端点（`https://opencode.ai/inference/go/<protocol>`）调用模型。所有原生推理端点在生成请求上均要求携带 `x-opencode-session` 请求头（配置 `WithSessionHeader(openaicompat.OpenCodeGoSessionHeader)` 或使用 `openaicompat.OpenCodeGoInference()` 即可自动附加）：
+
+| 协议 | Base URL | `aisdk-go` Provider | 代表模型 | 说明 |
+| --- | --- | --- | --- | --- |
+| `chat-completions` | `https://opencode.ai/inference/go/openai/v1` | `openaicompat.OpenCodeGoInference(...)` | `glm-5.3`、`kimi-k3`、`deepseek-v4-pro`、`deepseek-v4.1-flash`、`minimax-m3.1-flash` | 自动附加 `x-opencode-session`；`minimax-m3.1-flash` 不支持原生 `json_schema`（请使用 `OpenCodeGoChatCapabilities` 或 `OutputModePromptJSON`）。 |
+| `messages` | `https://opencode.ai/inference/go/anthropic/v1` | `provider/anthropic` + `WithSessionHeader("x-opencode-session")` | `claude-haiku-5-5`、`qwen3.8-flash`、`qwen3.8-max`、`qwen4-max`、`minimax-m3` | `claude-haiku-5-5` 使用自适应思考（`Thinking{Type: "adaptive", Display: "summarized"}` + `Effort`）并在多步工具调用中无损回传签名思考块；`minimax-m3` 不支持原生 `structured_output`（请使用 `OutputModePromptJSON`）。 |
+| `responses` | `https://opencode.ai/inference/go/openai/v1` | `provider/openai`（`.Responses`）+ `WithSessionHeader("x-opencode-session")` | `gpt-5.6-luna`、`gpt-6-luna`、`grok-4.7` | 支持文本生成、流式、多步工具调用与原生 `json_schema`。 |
+| `generate-content` | `https://opencode.ai/inference/go/google/v1beta` | `provider/gemini` + `WithSessionHeader("x-opencode-session")` | `gemini-4-argon` | 通过 `x-goog-api-key` 接受 Go Key，并在多步工具调用中保留 `thoughtSignature`。 |
+| 旧版翻译网关 | `https://opencode.ai/zen/go/v1` | `openaicompat.OpenCodeGo(...)` | 全部对话模型（网关翻译） | 保留为 `openaicompat.OpenCodeGo()` 的默认地址，避免破坏现有调用方。 |
+
+可使用内置目录辅助函数 `openaicompat.LookupOpenCodeGoModel` 按模型自动选择原生协议与能力配置：
+
+```go
+specInfo, ok := openaicompat.LookupOpenCodeGoModel("claude-haiku-5-5")
+if !ok {
+	log.Fatal("model not found in OpenCode Go catalog")
+}
+switch specInfo.Protocol {
+case openaicompat.OpenCodeGoProtocolMessages:
+	ap := anthropic.New(
+		anthropic.WithBaseURL(specInfo.BaseURL),
+		anthropic.WithAPIKey("your-opencode-go-key"),
+		anthropic.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+	)
+	res, err := aisdk.GenerateText(ctx, ap.Chat(specInfo.ID),
+		aisdk.WithPrompt("Explain Go iter.Seq2 in one sentence."),
+		aisdk.WithProviderOptions(anthropic.WithProviderOptions(anthropic.CallOptions{
+			Thinking: &anthropic.Thinking{Type: "adaptive", Display: "summarized"},
+			Effort:   "high",
+		})),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(res.Text)
+case openaicompat.OpenCodeGoProtocolChatCompletions:
+	cp := openaicompat.OpenCodeGoInference(
+		openaicompat.WithAPIKey("your-opencode-go-key"),
+		openaicompat.WithCapabilities(openaicompat.OpenCodeGoChatCapabilities(specInfo.ID)),
+	)
+	_, _ = aisdk.GenerateText(ctx, cp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
+case openaicompat.OpenCodeGoProtocolResponses:
+	op := openai.New(
+		openai.WithBaseURL(specInfo.BaseURL),
+		openai.WithAPIKey("your-opencode-go-key"),
+		openai.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+	)
+	_, _ = aisdk.GenerateText(ctx, op.Responses(specInfo.ID), aisdk.WithPrompt("Hello"))
+case openaicompat.OpenCodeGoProtocolGenerateContent:
+	gp := gemini.New(
+		gemini.WithBaseURL(specInfo.BaseURL),
+		gemini.WithAPIKey("your-opencode-go-key"),
+		gemini.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+	)
+	_, _ = aisdk.GenerateText(ctx, gp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
+}
+```
+
 ### UI Message Stream v1 协议支持
 
 `aisdk-go` 兼容 Vercel AI SDK UI Message Stream v1 服务端协议（`x-vercel-ai-ui-message-stream: v1`），并通过 [`testdata/conformance/verify_uistream.mjs`](testdata/conformance/verify_uistream.mjs) 进行结构校验：

@@ -231,6 +231,66 @@ http.HandleFunc("/api/chat", func(w http.ResponseWriter, r *http.Request) {
 | `provider/voyage` | `/v1/rerank`, `/v1/embeddings` | — | — | — | — | — | — | Yes | Yes |
 | `provider/rerankcompat` | Generic `/v1/rerank` (`SiliconFlow` BGE/Qwen3, TEI, vLLM) | — | — | — | — | — | — | — | Yes |
 
+### OpenCode Go
+
+OpenCode Go routes models either through its legacy translating gateway (`https://opencode.ai/zen/go/v1`, kept as the default on `openaicompat.OpenCodeGo()` for backward compatibility) or through native per-protocol endpoints under `https://opencode.ai/inference/go/<protocol>`. Every native inference endpoint requires the `x-opencode-session` header on generation requests (automatically attached when configuring `WithSessionHeader(openaicompat.OpenCodeGoSessionHeader)` or `openaicompat.OpenCodeGoInference()`):
+
+| Protocol | Base URL | `aisdk-go` provider | Example models | Notes |
+| --- | --- | --- | --- | --- |
+| `chat-completions` | `https://opencode.ai/inference/go/openai/v1` | `openaicompat.OpenCodeGoInference(...)` | `glm-5.3`, `kimi-k3`, `deepseek-v4-pro`, `deepseek-v4.1-flash`, `minimax-m3.1-flash` | Automatically sends `x-opencode-session`. `minimax-m3.1-flash` does not enforce native `json_schema` (use `OpenCodeGoChatCapabilities` or `OutputModePromptJSON`). |
+| `messages` | `https://opencode.ai/inference/go/anthropic/v1` | `provider/anthropic` + `WithSessionHeader("x-opencode-session")` | `claude-haiku-5-5`, `qwen3.8-flash`, `qwen3.8-max`, `qwen4-max`, `minimax-m3` | `claude-haiku-5-5` uses adaptive thinking (`Thinking{Type: "adaptive", Display: "summarized"}` + `Effort`) and preserves signed thinking blocks across multi-step tools; `minimax-m3` omits native `structured_output` (use `OutputModePromptJSON`). |
+| `responses` | `https://opencode.ai/inference/go/openai/v1` | `provider/openai` (`.Responses`) + `WithSessionHeader("x-opencode-session")` | `gpt-5.6-luna`, `gpt-6-luna`, `grok-4.7` | Supports generate, stream, multi-step tools, and native `json_schema`. |
+| `generate-content` | `https://opencode.ai/inference/go/google/v1beta` | `provider/gemini` + `WithSessionHeader("x-opencode-session")` | `gemini-4-argon` | Accepts the Go key via `x-goog-api-key`; preserves `thoughtSignature` across multi-step tool calls. |
+| Legacy gateway | `https://opencode.ai/zen/go/v1` | `openaicompat.OpenCodeGo(...)` | All chat models (translated) | Kept as the default base URL on `openaicompat.OpenCodeGo()` to avoid breaking existing callers. |
+
+Use `openaicompat.LookupOpenCodeGoModel` to select the native protocol and per-model capabilities from the built-in catalog snapshot:
+
+```go
+specInfo, ok := openaicompat.LookupOpenCodeGoModel("claude-haiku-5-5")
+if !ok {
+	log.Fatal("model not found in OpenCode Go catalog")
+}
+switch specInfo.Protocol {
+case openaicompat.OpenCodeGoProtocolMessages:
+	ap := anthropic.New(
+		anthropic.WithBaseURL(specInfo.BaseURL),
+		anthropic.WithAPIKey("your-opencode-go-key"),
+		anthropic.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+	)
+	res, err := aisdk.GenerateText(ctx, ap.Chat(specInfo.ID),
+		aisdk.WithPrompt("Explain Go iter.Seq2 in one sentence."),
+		aisdk.WithProviderOptions(anthropic.WithProviderOptions(anthropic.CallOptions{
+			Thinking: &anthropic.Thinking{Type: "adaptive", Display: "summarized"},
+			Effort:   "high",
+		})),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(res.Text)
+case openaicompat.OpenCodeGoProtocolChatCompletions:
+	cp := openaicompat.OpenCodeGoInference(
+		openaicompat.WithAPIKey("your-opencode-go-key"),
+		openaicompat.WithCapabilities(openaicompat.OpenCodeGoChatCapabilities(specInfo.ID)),
+	)
+	_, _ = aisdk.GenerateText(ctx, cp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
+case openaicompat.OpenCodeGoProtocolResponses:
+	op := openai.New(
+		openai.WithBaseURL(specInfo.BaseURL),
+		openai.WithAPIKey("your-opencode-go-key"),
+		openai.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+	)
+	_, _ = aisdk.GenerateText(ctx, op.Responses(specInfo.ID), aisdk.WithPrompt("Hello"))
+case openaicompat.OpenCodeGoProtocolGenerateContent:
+	gp := gemini.New(
+		gemini.WithBaseURL(specInfo.BaseURL),
+		gemini.WithAPIKey("your-opencode-go-key"),
+		gemini.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+	)
+	_, _ = aisdk.GenerateText(ctx, gp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
+}
+```
+
 ### UI Message Stream v1 protocol
 
 `aisdk-go` is compatible with the Vercel AI SDK UI Message Stream v1 server protocol (`x-vercel-ai-ui-message-stream: v1`), validated by [`testdata/conformance/verify_uistream.mjs`](testdata/conformance/verify_uistream.mjs):

@@ -231,6 +231,66 @@ http.HandleFunc("/api/chat", func(w http.ResponseWriter, r *http.Request) {
 | `provider/voyage` | `/v1/rerank`、`/v1/embeddings` | — | — | — | — | — | — | 対応 | 対応 |
 | `provider/rerankcompat` | 汎用 `/v1/rerank`（`SiliconFlow` BGE/Qwen3、TEI、vLLM） | — | — | — | — | — | — | — | 対応 |
 
+### OpenCode Go
+
+OpenCode Go では、従来の変換ゲートウェイ（`https://opencode.ai/zen/go/v1`、後方互換のため `openaicompat.OpenCodeGo()` の既定 URL として維持）に加えて、`https://opencode.ai/inference/go/<protocol>` 配下のモデル別ネイティブエンドポイントを利用できます。ネイティブエンドポイントの生成リクエストにはすべて `x-opencode-session` ヘッダが必須です（`WithSessionHeader(openaicompat.OpenCodeGoSessionHeader)` または `openaicompat.OpenCodeGoInference()` を指定すると自動付与されます）：
+
+| プロトコル | Base URL | `aisdk-go` プロバイダ | 代表モデル | 備考 |
+| --- | --- | --- | --- | --- |
+| `chat-completions` | `https://opencode.ai/inference/go/openai/v1` | `openaicompat.OpenCodeGoInference(...)` | `glm-5.3`、`kimi-k3`、`deepseek-v4-pro`、`deepseek-v4.1-flash`、`minimax-m3.1-flash` | `x-opencode-session` を自動付与。`minimax-m3.1-flash` はネイティブ `json_schema` 非対応（`OpenCodeGoChatCapabilities` または `OutputModePromptJSON` を使用）。 |
+| `messages` | `https://opencode.ai/inference/go/anthropic/v1` | `provider/anthropic` + `WithSessionHeader("x-opencode-session")` | `claude-haiku-5-5`、`qwen3.8-flash`、`qwen3.8-max`、`qwen4-max`、`minimax-m3` | `claude-haiku-5-5` は Adaptive Thinking（`Thinking{Type: "adaptive", Display: "summarized"}` + `Effort`）を使用し、マルチステップツール呼び出し間で署名付き思考ブロックを保持。`minimax-m3` はネイティブ `structured_output` 非対応（`OutputModePromptJSON` を使用）。 |
+| `responses` | `https://opencode.ai/inference/go/openai/v1` | `provider/openai`（`.Responses`）+ `WithSessionHeader("x-opencode-session")` | `gpt-5.6-luna`、`gpt-6-luna`、`grok-4.7` | 生成、ストリーム、マルチステップツール呼び出し、ネイティブ `json_schema` に対応。 |
+| `generate-content` | `https://opencode.ai/inference/go/google/v1beta` | `provider/gemini` + `WithSessionHeader("x-opencode-session")` | `gemini-4-argon` | `x-goog-api-key` で Go キーを受理し、マルチステップツール呼び出しで `thoughtSignature` を保持。 |
+| レガシーゲートウェイ | `https://opencode.ai/zen/go/v1` | `openaicompat.OpenCodeGo(...)` | 全チャットモデル（変換経由） | 既存利用者の互換性を保つため `openaicompat.OpenCodeGo()` の既定値として維持。 |
+
+組み込みカタログの `openaicompat.LookupOpenCodeGoModel` を使うと、モデルごとのネイティブプロトコルと機能を自動選択できます：
+
+```go
+specInfo, ok := openaicompat.LookupOpenCodeGoModel("claude-haiku-5-5")
+if !ok {
+	log.Fatal("model not found in OpenCode Go catalog")
+}
+switch specInfo.Protocol {
+case openaicompat.OpenCodeGoProtocolMessages:
+	ap := anthropic.New(
+		anthropic.WithBaseURL(specInfo.BaseURL),
+		anthropic.WithAPIKey("your-opencode-go-key"),
+		anthropic.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+	)
+	res, err := aisdk.GenerateText(ctx, ap.Chat(specInfo.ID),
+		aisdk.WithPrompt("Explain Go iter.Seq2 in one sentence."),
+		aisdk.WithProviderOptions(anthropic.WithProviderOptions(anthropic.CallOptions{
+			Thinking: &anthropic.Thinking{Type: "adaptive", Display: "summarized"},
+			Effort:   "high",
+		})),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(res.Text)
+case openaicompat.OpenCodeGoProtocolChatCompletions:
+	cp := openaicompat.OpenCodeGoInference(
+		openaicompat.WithAPIKey("your-opencode-go-key"),
+		openaicompat.WithCapabilities(openaicompat.OpenCodeGoChatCapabilities(specInfo.ID)),
+	)
+	_, _ = aisdk.GenerateText(ctx, cp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
+case openaicompat.OpenCodeGoProtocolResponses:
+	op := openai.New(
+		openai.WithBaseURL(specInfo.BaseURL),
+		openai.WithAPIKey("your-opencode-go-key"),
+		openai.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+	)
+	_, _ = aisdk.GenerateText(ctx, op.Responses(specInfo.ID), aisdk.WithPrompt("Hello"))
+case openaicompat.OpenCodeGoProtocolGenerateContent:
+	gp := gemini.New(
+		gemini.WithBaseURL(specInfo.BaseURL),
+		gemini.WithAPIKey("your-opencode-go-key"),
+		gemini.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+	)
+	_, _ = aisdk.GenerateText(ctx, gp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
+}
+```
+
 ### UI Message Stream v1 プロトコル
 
 `aisdk-go` は Vercel AI SDK の UI Message Stream v1 サーバープロトコル（`x-vercel-ai-ui-message-stream: v1`）互換であり、[`testdata/conformance/verify_uistream.mjs`](testdata/conformance/verify_uistream.mjs) によってスキーマ検証されています。

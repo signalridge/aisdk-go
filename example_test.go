@@ -10,7 +10,10 @@ import (
 	"strings"
 
 	"github.com/signalridge/aisdk-go"
+	"github.com/signalridge/aisdk-go/provider/anthropic"
+	"github.com/signalridge/aisdk-go/provider/gemini"
 	"github.com/signalridge/aisdk-go/provider/openai"
+	"github.com/signalridge/aisdk-go/provider/openaicompat"
 )
 
 func newDemoOpenAIServer() *httptest.Server {
@@ -311,4 +314,48 @@ func compileCheckREADMESnippets() {
 		}
 		_ = stream.PipeUIMessageStreamToResponse(w)
 	})
+
+	specInfo, ok := openaicompat.LookupOpenCodeGoModel("claude-haiku-5-5")
+	if !ok {
+		log.Fatal("model not found in OpenCode Go catalog")
+	}
+	switch specInfo.Protocol {
+	case openaicompat.OpenCodeGoProtocolMessages:
+		ap := anthropic.New(
+			anthropic.WithBaseURL(specInfo.BaseURL),
+			anthropic.WithAPIKey("your-opencode-go-key"),
+			anthropic.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+		)
+		res, err := aisdk.GenerateText(ctx, ap.Chat(specInfo.ID),
+			aisdk.WithPrompt("Explain Go iter.Seq2 in one sentence."),
+			aisdk.WithProviderOptions(anthropic.WithProviderOptions(anthropic.CallOptions{
+				Thinking: &anthropic.Thinking{Type: "adaptive", Display: "summarized"},
+				Effort:   "high",
+			})),
+		)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println(res.Text)
+	case openaicompat.OpenCodeGoProtocolChatCompletions:
+		cp := openaicompat.OpenCodeGoInference(
+			openaicompat.WithAPIKey("your-opencode-go-key"),
+			openaicompat.WithCapabilities(openaicompat.OpenCodeGoChatCapabilities(specInfo.ID)),
+		)
+		_, _ = aisdk.GenerateText(ctx, cp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
+	case openaicompat.OpenCodeGoProtocolResponses:
+		op := openai.New(
+			openai.WithBaseURL(specInfo.BaseURL),
+			openai.WithAPIKey("your-opencode-go-key"),
+			openai.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+		)
+		_, _ = aisdk.GenerateText(ctx, op.Responses(specInfo.ID), aisdk.WithPrompt("Hello"))
+	case openaicompat.OpenCodeGoProtocolGenerateContent:
+		gp := gemini.New(
+			gemini.WithBaseURL(specInfo.BaseURL),
+			gemini.WithAPIKey("your-opencode-go-key"),
+			gemini.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
+		)
+		_, _ = aisdk.GenerateText(ctx, gp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
+	}
 }
