@@ -1,4 +1,8 @@
 {
+  "_provenance": {
+    "kind": "synthetic",
+    "purpose": "cross-provider conformance scenarios"
+  },
   "fixtures": [
     {
       "match": {

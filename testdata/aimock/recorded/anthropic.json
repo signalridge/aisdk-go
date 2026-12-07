@@ -1,0 +1,66 @@
+{
+  "_provenance": {
+    "kind": "real",
+    "upstream": "https://opencode.ai/inference/go/anthropic",
+    "recordedBy": "aimock@1.49.3"
+  },
+  "fixtures": [
+    {
+      "match": {
+        "userMessage": "recorded:anthropic-ping Reply with exactly one word: PONG",
+        "model": "claude-haiku-5-5",
+        "turnIndex": 0,
+        "hasToolResult": false
+      },
+      "response": {
+        "usage": {
+          "input_tokens": 32,
+          "output_tokens": 5,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cost": 0
+        },
+        "content": "PONG"
+      }
+    },
+    {
+      "match": {
+        "userMessage": "recorded:anthropic-stream Reply with: 1,2,3",
+        "model": "claude-haiku-5-5",
+        "turnIndex": 0,
+        "hasToolResult": false
+      },
+      "response": {
+        "content": "1,2,3",
+        "usage": {
+          "input_tokens": 30,
+          "output_tokens": 7,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cost": 0
+        }
+      },
+      "recordedTimings": {
+        "ttftMs": 540,
+        "interChunkDelaysMs": [
+          0,
+          0,
+          0,
+          12,
+          0,
+          4,
+          0
+        ],
+        "totalDurationMs": 556
+      }
+    }
+  ]
+}

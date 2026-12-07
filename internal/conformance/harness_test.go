@@ -422,14 +422,25 @@ func sanitizeRecordedFixtureJSON(raw []byte) []byte {
 	return []byte(s)
 }
 
+type recordedSlugSpec struct {
+	FileName string
+	Upstream string
+}
+
+type fixtureProvenance struct {
+	Kind       string `json:"kind"`
+	Upstream   string `json:"upstream,omitempty"`
+	RecordedBy string `json:"recordedBy,omitempty"`
+}
+
 // collectRecordedFixtures walks recordRoot recursively for aimock-generated
 // *.json fixture files (aimock writes under <recordRoot>/recorded/<testId-slug>/...),
 // verifies apiKey never appears in any file, scrubs traceable upstream IDs and
 // timestamps, and writes deterministic per-protocol fixture files into outDir.
-func collectRecordedFixtures(t *testing.T, recordRoot, apiKey string, slugToFile map[string]string, outDir string) int {
+func collectRecordedFixtures(t *testing.T, recordRoot, apiKey string, slugSpecs map[string]recordedSlugSpec, outDir string) int {
 	t.Helper()
 
-	bySlug := make(map[string][]json.RawMessage, len(slugToFile))
+	bySlug := make(map[string][]json.RawMessage, len(slugSpecs))
 	var discovered []string
 
 	err := filepath.WalkDir(recordRoot, func(path string, d os.DirEntry, walkErr error) error {
@@ -465,13 +476,13 @@ func collectRecordedFixtures(t *testing.T, recordRoot, apiKey string, slugToFile
 		segments := strings.Split(filepath.ToSlash(rel), "/")
 		matchedSlug := ""
 		for _, seg := range segments {
-			if _, ok := slugToFile[seg]; ok {
+			if _, ok := slugSpecs[seg]; ok {
 				matchedSlug = seg
 				break
 			}
 		}
 		if matchedSlug == "" {
-			return fmt.Errorf("recorded fixture %s did not match any expected slug in %v", rel, slugToFile)
+			return fmt.Errorf("recorded fixture %s did not match any expected slug in %v", rel, slugSpecs)
 		}
 		bySlug[matchedSlug] = append(bySlug[matchedSlug], file.Fixtures...)
 		return nil
@@ -484,28 +495,36 @@ func collectRecordedFixtures(t *testing.T, recordRoot, apiKey string, slugToFile
 		t.Fatalf("mkdir %s: %v", outDir, err)
 	}
 
-	slugs := make([]string, 0, len(slugToFile))
-	for slug := range slugToFile {
+	slugs := make([]string, 0, len(slugSpecs))
+	for slug := range slugSpecs {
 		slugs = append(slugs, slug)
 	}
 	sort.Strings(slugs)
 
 	written := 0
 	for _, slug := range slugs {
-		outName := slugToFile[slug]
+		spec := slugSpecs[slug]
 		merged := bySlug[slug]
 		if len(merged) == 0 {
 			t.Fatalf("no recorded fixtures captured for slug %q (discovered files: %v)", slug, discovered)
 		}
 		doc := struct {
-			Fixtures []json.RawMessage `json:"fixtures"`
-		}{Fixtures: merged}
+			Provenance fixtureProvenance `json:"_provenance"`
+			Fixtures   []json.RawMessage `json:"fixtures"`
+		}{
+			Provenance: fixtureProvenance{
+				Kind:       "real",
+				Upstream:   spec.Upstream,
+				RecordedBy: "aimock@" + aimockVersion,
+			},
+			Fixtures: merged,
+		}
 		pretty, err := json.MarshalIndent(doc, "", "  ")
 		if err != nil {
-			t.Fatalf("marshal %s: %v", outName, err)
+			t.Fatalf("marshal %s: %v", spec.FileName, err)
 		}
 		pretty = append(pretty, '\n')
-		dest := filepath.Join(outDir, outName)
+		dest := filepath.Join(outDir, spec.FileName)
 		if err := os.WriteFile(dest, pretty, 0o644); err != nil {
 			t.Fatalf("write %s: %v", dest, err)
 		}

@@ -1,4 +1,8 @@
 {
+  "_provenance": {
+    "kind": "synthetic",
+    "purpose": "provider-exact raw SSE/NDJSON passthrough edge cases"
+  },
   "fixtures": [
     {
       "match": {

@@ -1,0 +1,33 @@
+{
+  "_provenance": {
+    "kind": "real",
+    "upstream": "https://opencode.ai/inference/go/openai",
+    "recordedBy": "aimock@1.49.3"
+  },
+  "fixtures": [
+    {
+      "match": {
+        "userMessage": "recorded:chat-ping Reply with exactly one word: PONG",
+        "model": "glm-5.3",
+        "turnIndex": 0,
+        "hasToolResult": false
+      },
+      "response": {
+        "content": "PONG",
+        "reasoning": "The user wants me to reply with exactly one word: PONG",
+        "usage": {
+          "prompt_tokens": 26,
+          "completion_tokens": 17,
+          "total_tokens": 43,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 13
+          },
+          "cost": 0
+        }
+      }
+    }
+  ]
+}

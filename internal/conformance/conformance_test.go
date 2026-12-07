@@ -1118,21 +1118,21 @@ func TestAimockRecordModeForwardsKeyAndNeverPersists(t *testing.T) {
 	}
 
 	outDir := t.TempDir()
-	slugToFile := map[string]string{
-		"recorded-anthropic":        "anthropic.json",
-		"recorded-openai-chat":      "openai_chat.json",
-		"recorded-openai-responses": "openai_responses.json",
-		"recorded-gemini":           "gemini.json",
+	slugSpecs := map[string]recordedSlugSpec{
+		"recorded-anthropic":        {FileName: "anthropic.json", Upstream: upstream.URL},
+		"recorded-openai-chat":      {FileName: "openai_chat.json", Upstream: upstream.URL},
+		"recorded-openai-responses": {FileName: "openai_responses.json", Upstream: upstream.URL},
+		"recorded-gemini":           {FileName: "gemini.json", Upstream: upstream.URL},
 	}
-	written := collectRecordedFixtures(t, recordDir, sentinelKey, slugToFile, outDir)
-	if written != len(slugToFile) {
-		t.Fatalf("written=%d, want %d", written, len(slugToFile))
+	written := collectRecordedFixtures(t, recordDir, sentinelKey, slugSpecs, outDir)
+	if written != len(slugSpecs) {
+		t.Fatalf("written=%d, want %d", written, len(slugSpecs))
 	}
 
-	for _, name := range slugToFile {
-		raw, err := os.ReadFile(filepath.Join(outDir, name))
+	for _, sSpec := range slugSpecs {
+		raw, err := os.ReadFile(filepath.Join(outDir, sSpec.FileName))
 		if err != nil {
-			t.Fatalf("read collected %s: %v", name, err)
+			t.Fatalf("read collected %s: %v", sSpec.FileName, err)
 		}
 		s := string(raw)
 		for _, forbidden := range []string{
@@ -1145,7 +1145,44 @@ func TestAimockRecordModeForwardsKeyAndNeverPersists(t *testing.T) {
 			"1796561571",
 		} {
 			if strings.Contains(strings.ToLower(s), strings.ToLower(forbidden)) {
-				t.Errorf("collected %s leaked %q", name, forbidden)
+				t.Errorf("collected %s leaked %q", sSpec.FileName, forbidden)
+			}
+		}
+	}
+}
+
+// TestFixtureProvenanceMarkers verifies that every fixture file under
+// testdata/aimock/ explicitly declares _provenance.kind ("real" for recorded/
+// and "synthetic" for synthetic/).
+func TestFixtureProvenanceMarkers(t *testing.T) {
+	checks := []struct {
+		dir      string
+		wantKind string
+	}{
+		{filepath.Join("..", "..", "testdata", "aimock", "synthetic"), "synthetic"},
+		{filepath.Join("..", "..", "testdata", "aimock", "recorded"), "real"},
+	}
+	for _, c := range checks {
+		files, err := filepath.Glob(filepath.Join(c.dir, "*.json"))
+		if err != nil {
+			t.Fatalf("glob %s: %v", c.dir, err)
+		}
+		if len(files) == 0 {
+			t.Fatalf("expected fixture files in %s", c.dir)
+		}
+		for _, f := range files {
+			raw, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatalf("read %s: %v", f, err)
+			}
+			var meta struct {
+				Provenance fixtureProvenance `json:"_provenance"`
+			}
+			if err := json.Unmarshal(raw, &meta); err != nil {
+				t.Fatalf("parse %s: %v", f, err)
+			}
+			if meta.Provenance.Kind != c.wantKind {
+				t.Errorf("%s: _provenance.kind = %q, want %q", f, meta.Provenance.Kind, c.wantKind)
 			}
 		}
 	}

@@ -1,0 +1,26 @@
+{
+  "_provenance": {
+    "kind": "real",
+    "upstream": "https://opencode.ai/inference/go/openai",
+    "recordedBy": "aimock@1.49.3"
+  },
+  "fixtures": [
+    {
+      "match": {
+        "userMessage": "recorded:responses-ping Reply with exactly one word: PONG",
+        "model": "gpt-5.6-luna",
+        "turnIndex": 0,
+        "hasToolResult": false
+      },
+      "response": {
+        "content": "PONG",
+        "usage": {
+          "input_tokens": 20,
+          "output_tokens": 6,
+          "total_tokens": 26,
+          "cost": 0
+        }
+      }
+    }
+  ]
+}

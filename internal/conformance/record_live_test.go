@@ -162,14 +162,14 @@ func TestRecordAimockFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve recorded dir: %v", err)
 	}
-	slugToFile := map[string]string{
-		"recorded-anthropic":        "anthropic.json",
-		"recorded-openai-chat":      "openai_chat.json",
-		"recorded-openai-responses": "openai_responses.json",
-		"recorded-gemini":           "gemini.json",
+	slugSpecs := map[string]recordedSlugSpec{
+		"recorded-anthropic":        {FileName: "anthropic.json", Upstream: openCodeGoAnthropicUpstream},
+		"recorded-openai-chat":      {FileName: "openai_chat.json", Upstream: openCodeGoOpenAIUpstream},
+		"recorded-openai-responses": {FileName: "openai_responses.json", Upstream: openCodeGoOpenAIUpstream},
+		"recorded-gemini":           {FileName: "gemini.json", Upstream: openCodeGoGeminiUpstream},
 	}
-	written := collectRecordedFixtures(t, tmpDir, apiKey, slugToFile, outDir)
-	if written != len(slugToFile) {
-		t.Fatalf("written=%d, want %d", written, len(slugToFile))
+	written := collectRecordedFixtures(t, tmpDir, apiKey, slugSpecs, outDir)
+	if written != len(slugSpecs) {
+		t.Fatalf("written=%d, want %d", written, len(slugSpecs))
 	}
 }
