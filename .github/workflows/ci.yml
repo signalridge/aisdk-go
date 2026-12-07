@@ -31,6 +31,25 @@ jobs:
       - name: Cross-platform CGO_ENABLED=0 vet matrix
         run: make vet-cross
 
+  aimock-conformance:
+    name: Provider Conformance (aimock)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: true
+      - name: Pull pinned aimock container image
+        run: docker pull ghcr.io/copilotkit/aimock:1.49.3
+      - name: Validate aimock fixtures strictly
+        run: npx -y -p @copilotkit/aimock@1.49.3 aimock validate --strict testdata/aimock
+      - name: Run aimock conformance suite
+        run: go test -tags=aimock -race -v ./internal/conformance
+      - name: Verify cassette and fixture hygiene
+        run: make check-cassettes
+
   api-compat:
     name: API Compatibility (gorelease)
     if: github.event_name == 'pull_request'

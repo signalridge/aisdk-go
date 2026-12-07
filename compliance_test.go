@@ -160,13 +160,12 @@ func TestHardRuleNoProxyFromEnvironment(t *testing.T) {
 	}
 }
 
-// TestNoSecretsInTestdata scans committed cassettes for leaked real API keys.
+// TestNoSecretsInTestdata scans committed cassettes and aimock fixtures for
+// leaked credentials, cookies, or traceable IDs.
 func TestNoSecretsInTestdata(t *testing.T) {
 	if _, err := os.Stat("testdata"); os.IsNotExist(err) {
 		return
 	}
-	forbidden := []string{"sk-ant-", "sk-proj-", "AIzaSy", "jina_"}
-	boundaryPrefixes := []string{"sk-", "pa-"}
 	err := filepath.WalkDir("testdata", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -175,45 +174,170 @@ func TestNoSecretsInTestdata(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		s := string(data)
-		for _, pat := range forbidden {
-			if strings.Contains(s, pat) {
-				t.Errorf("potential leaked secret pattern %q found in %s", pat, path)
-			}
-		}
-		// Check short key prefixes ("sk-", "pa-") at non-identifier boundaries so words like "task-" or "alpha-" don't false-positive.
-		for _, pat := range boundaryPrefixes {
-			for off := 0; off < len(s); {
-				idx := strings.Index(s[off:], pat)
-				if idx < 0 {
-					break
-				}
-				pos := off + idx
-				if pos == 0 || !isIdentChar(s[pos-1]) {
-					t.Errorf("potential leaked secret pattern %q found in %s", pat, path)
-					break
-				}
-				off = pos + len(pat)
-			}
-		}
-		if strings.Contains(s, "Bearer ") {
-			for off := 0; off < len(s); {
-				idx := strings.Index(s[off:], "Bearer ")
-				if idx < 0 {
-					break
-				}
-				rest := s[off+idx+len("Bearer "):]
-				if !strings.HasPrefix(rest, "REDACTED") {
-					t.Errorf("potential unredacted Bearer token found in %s", path)
-					break
-				}
-				off += idx + len("Bearer ")
-			}
+		for _, finding := range scanTestdataHygiene(filepath.ToSlash(path), data) {
+			t.Errorf("%s: %s", path, finding)
 		}
 		return nil
 	})
 	if err != nil {
 		t.Fatalf("walk testdata failed: %v", err)
+	}
+}
+
+var (
+	hygieneJWTRe        = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b`)
+	hygieneQueryKeyRe   = regexp.MustCompile(`(?i)[?&](?:key|api_key|apikey|token)=([^&#"\s]+)`)
+	hygieneCookieHeader = map[string]bool{
+		"cookie":     true,
+		"set-cookie": true,
+	}
+	hygieneAuthHeader = map[string]bool{
+		"authorization":       true,
+		"proxy-authorization": true,
+		"x-api-key":           true,
+		"x-goog-api-key":      true,
+		"api-key":             true,
+		"xi-api-key":          true,
+	}
+	hygieneTraceHeader = map[string]bool{
+		"cf-ray":                    true,
+		"cf-placement":              true,
+		"x-opencode-log-id":         true,
+		"x-opencode-session":        true,
+		"x-request-id":              true,
+		"request-id":                true,
+		"x-trace-id":                true,
+		"traceparent":               true,
+		"tracestate":                true,
+		"x-amzn-requestid":          true,
+		"x-amz-request-id":          true,
+		"x-cloud-trace-context":     true,
+		"x-correlation-id":          true,
+		"anthropic-organization-id": true,
+		"openai-organization":       true,
+		"openai-project":            true,
+	}
+)
+
+func isRedactedPlaceholder(v string) bool {
+	trimmed := strings.TrimSpace(v)
+	if trimmed == "" || trimmed == "REDACTED" || trimmed == "[REDACTED]" {
+		return true
+	}
+	if strings.HasPrefix(trimmed, "Bearer ") {
+		rest := strings.TrimSpace(strings.TrimPrefix(trimmed, "Bearer "))
+		return rest == "REDACTED" || rest == "[REDACTED]"
+	}
+	return false
+}
+
+func scanTestdataHygiene(path string, data []byte) []string {
+	var findings []string
+	s := string(data)
+
+	forbidden := []string{"sk-ant-", "sk-proj-", "AIzaSy", "jina_", "ghp_", "github_pat_", "AKIA", "xoxb-", "xoxp-"}
+	for _, pat := range forbidden {
+		if strings.Contains(s, pat) {
+			findings = append(findings, "potential leaked secret pattern "+pat)
+		}
+	}
+	if m := hygieneJWTRe.FindString(s); m != "" {
+		findings = append(findings, "potential leaked JWT token")
+	}
+
+	// Check short key prefixes ("sk-", "pa-") at non-identifier boundaries so words like "task-" or "alpha-" don't false-positive.
+	for _, pat := range []string{"sk-", "pa-"} {
+		for off := 0; off < len(s); {
+			idx := strings.Index(s[off:], pat)
+			if idx < 0 {
+				break
+			}
+			pos := off + idx
+			if pos == 0 || !isIdentChar(s[pos-1]) {
+				findings = append(findings, "potential leaked secret pattern "+pat)
+				break
+			}
+			off = pos + len(pat)
+		}
+	}
+
+	if strings.Contains(s, "Bearer ") {
+		for off := 0; off < len(s); {
+			idx := strings.Index(s[off:], "Bearer ")
+			if idx < 0 {
+				break
+			}
+			rest := s[off+idx+len("Bearer "):]
+			if !strings.HasPrefix(rest, "REDACTED") && !strings.HasPrefix(rest, "[REDACTED]") {
+				findings = append(findings, "potential unredacted Bearer token")
+				break
+			}
+			off += idx + len("Bearer ")
+		}
+	}
+
+	for _, m := range hygieneQueryKeyRe.FindAllStringSubmatch(s, -1) {
+		if !isRedactedPlaceholder(m[1]) {
+			findings = append(findings, "unredacted sensitive query parameter "+m[0])
+		}
+	}
+
+	if !strings.HasSuffix(path, ".json") {
+		return findings
+	}
+
+	// Inspect JSON structure for unredacted credentials, cookies, and traceable headers/IDs.
+	var doc any
+	if err := json.Unmarshal(data, &doc); err == nil {
+		scanJSONHygiene(path, doc, &findings)
+	}
+
+	// Check raw JSON text for leaked provider trace IDs across cassettes and aimock fixtures.
+	if strings.HasPrefix(path, "testdata/cassettes/") || strings.HasPrefix(path, "testdata/aimock/") {
+		isLiveOrRecorded := strings.Contains(filepath.Base(path), "live_") || strings.Contains(path, "testdata/aimock/recorded/")
+		checkPath := path
+		if isLiveOrRecorded && !strings.Contains(filepath.Base(path), "live_") {
+			checkPath = "live_" + filepath.Base(path)
+		}
+		findings = append(findings, findLeakedBodyTraceIDs(checkPath, s)...)
+	}
+
+	return findings
+}
+
+func scanJSONHygiene(path string, node any, findings *[]string) {
+	switch v := node.(type) {
+	case map[string]any:
+		for k, val := range v {
+			lower := strings.ToLower(k)
+			if hygieneCookieHeader[lower] {
+				checkRedactedJSONValue(lower, "cookie", val, findings)
+			} else if hygieneAuthHeader[lower] {
+				checkRedactedJSONValue(lower, "credential", val, findings)
+			} else if hygieneTraceHeader[lower] {
+				checkRedactedJSONValue(lower, "traceable header", val, findings)
+			}
+			scanJSONHygiene(path, val, findings)
+		}
+	case []any:
+		for _, item := range v {
+			scanJSONHygiene(path, item, findings)
+		}
+	}
+}
+
+func checkRedactedJSONValue(key, kind string, val any, findings *[]string) {
+	switch tv := val.(type) {
+	case string:
+		if !isRedactedPlaceholder(tv) {
+			*findings = append(*findings, "unredacted "+kind+" "+key)
+		}
+	case []any:
+		for _, item := range tv {
+			if s, ok := item.(string); ok && !isRedactedPlaceholder(s) {
+				*findings = append(*findings, "unredacted "+kind+" "+key)
+			}
+		}
 	}
 }
 
@@ -398,6 +522,30 @@ func TestCassetteBodyTraceIDScannerAndGitTrackedScope(t *testing.T) {
 	}
 	if findings := findLeakedBodyTraceIDs("testdata/cassettes/openaicompat/live_a.json", `{"id":"REDACTED","created":0}`); len(findings) != 0 {
 		t.Errorf("redacted live body flagged unexpectedly: %v", findings)
+	}
+
+	// Hygiene scanner must catch credentials, cookies, and traceable headers/IDs across cassettes and aimock fixtures.
+	hygieneCases := []struct {
+		name    string
+		path    string
+		payload string
+	}{
+		{"cookie header", "testdata/cassettes/openai/a.json", `{"headers":{"Set-Cookie":["sid=abc123; HttpOnly"]}}`},
+		{"request cookie", "testdata/aimock/recorded/a.json", `{"headers":{"Cookie":"session=xyz"}}`},
+		{"unredacted api key header", "testdata/cassettes/anthropic/a.json", `{"headers":{"x-api-key":["real-key-value"]}}`},
+		{"unredacted trace header", "testdata/cassettes/openai/a.json", `{"headers":{"cf-ray":["9123abc-NRT"]}}`},
+		{"unredacted recorded fixture id", "testdata/aimock/recorded/anthropic.json", `{"fixtures":[{"response":{"id":"msg_01XFDUDYJgAACzvnptvVoYEL","content":"PONG"}}]}`},
+		{"unredacted recorded created ts", "testdata/aimock/recorded/openai_chat.json", `{"fixtures":[{"response":{"created":1796561571,"content":"PONG"}}]}`},
+		{"query string api key", "testdata/cassettes/gemini/a.json", `{"url":"https://example.com/v1beta/models/m:generateContent?key=secret123"}`},
+	}
+	for _, tc := range hygieneCases {
+		if findings := scanTestdataHygiene(tc.path, []byte(tc.payload)); len(findings) == 0 {
+			t.Errorf("hygiene %s: expected violation finding, got none", tc.name)
+		}
+	}
+	cleanPayload := `{"headers":{"Authorization":["Bearer REDACTED"],"Set-Cookie":["REDACTED"],"X-Request-Id":["REDACTED"]},"fixtures":[{"response":{"id":"REDACTED","created":0,"content":"PONG"}}]}`
+	if findings := scanTestdataHygiene("testdata/aimock/recorded/clean.json", []byte(cleanPayload)); len(findings) != 0 {
+		t.Errorf("clean redacted payload flagged unexpectedly: %v", findings)
 	}
 
 	// Verify gitTrackedFiles skips untracked files even if present on disk.

@@ -1,0 +1,389 @@
+{
+  "fixtures": [
+    {
+      "match": {
+        "userMessage": "hello"
+      },
+      "response": {
+        "content": "Hello from aimock.",
+        "reasoning": "The user greets me; reply briefly."
+      }
+    },
+    {
+      "match": {
+        "userMessage": "long stream"
+      },
+      "response": {
+        "content": "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty."
+      },
+      "chunkSize": 8,
+      "latency": 25
+    },
+    {
+      "match": {
+        "userMessage": "weather",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "get_weather",
+            "arguments": {
+              "city": "Paris"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "weather",
+        "hasToolResult": true
+      },
+      "response": {
+        "content": "It is 21C and sunny in Paris."
+      }
+    },
+    {
+      "match": {
+        "userMessage": "extract city"
+      },
+      "response": {
+        "content": "{\"city\":\"Paris\",\"country\":\"France\"}"
+      }
+    },
+    {
+      "match": {
+        "userMessage": "think and tool",
+        "hasToolResult": false
+      },
+      "response": {
+        "reasoning": "Let me look up Kyoto weather before replying.",
+        "reasoningSignature": "sig-aimock-conformance-roundtrip-v1",
+        "redactedThinking": [
+          "cmVkYWN0ZWQtY29uZm9ybWFuY2UtdjE="
+        ],
+        "toolCalls": [
+          {
+            "id": "call_think_1",
+            "name": "get_weather",
+            "arguments": {
+              "city": "Kyoto"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "think and tool",
+        "hasToolResult": true
+      },
+      "response": {
+        "reasoning": "The tool returned Kyoto weather.",
+        "reasoningSignature": "sig-aimock-conformance-roundtrip-v2",
+        "content": "Kyoto is 20C and clear."
+      }
+    },
+    {
+      "match": {
+        "userMessage": "retry me",
+        "sequenceIndex": 0
+      },
+      "response": {
+        "error": {
+          "message": "Rate limited",
+          "type": "rate_limit_error"
+        },
+        "status": 429,
+        "retryAfter": 1
+      }
+    },
+    {
+      "match": {
+        "userMessage": "retry me"
+      },
+      "response": {
+        "content": "Recovered after retry."
+      }
+    },
+    {
+      "match": {
+        "userMessage": "always fail"
+      },
+      "response": {
+        "error": {
+          "message": "upstream exploded",
+          "type": "server_error"
+        },
+        "status": 500
+      }
+    },
+    {
+      "match": {
+        "userMessage": "bad auth"
+      },
+      "response": {
+        "error": {
+          "message": "Invalid API key",
+          "type": "authentication_error",
+          "code": "invalid_api_key"
+        },
+        "status": 401
+      }
+    },
+    {
+      "match": {
+        "userMessage": "cut stream"
+      },
+      "response": {
+        "content": "This stream will be cut off half way through the answer, so the client must notice it."
+      },
+      "chaos": {
+        "disconnectRate": 1.0
+      }
+    },
+    {
+      "match": {
+        "userMessage": "garbage json"
+      },
+      "response": {
+        "content": "fine"
+      },
+      "chaos": {
+        "malformedRate": 1.0
+      }
+    },
+    {
+      "match": {
+        "userMessage": "cut midway"
+      },
+      "response": {
+        "content": "This answer is deliberately long so that it spans many chunks and gets cut off part of the way through by the mock server."
+      },
+      "truncateAfterChunks": 4,
+      "latency": 20
+    },
+    {
+      "match": {
+        "userMessage": "bad tool args",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "get_weather",
+            "arguments": {
+              "city": "Paris"
+            }
+          }
+        ]
+      },
+      "misbehavior": {
+        "seed": 42,
+        "faults": [
+          {
+            "fault": "tool-args-invalid-json",
+            "style": "trailing-comma",
+            "times": 1
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "bad tool args",
+        "hasToolResult": true
+      },
+      "response": {
+        "content": "Recovered from bad tool arguments."
+      }
+    },
+    {
+      "match": {
+        "userMessage": "unknown tool",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "get_weather",
+            "arguments": {
+              "city": "Paris"
+            }
+          }
+        ]
+      },
+      "misbehavior": {
+        "seed": 7,
+        "faults": [
+          {
+            "fault": "tool-unknown-name",
+            "name": "nonexistent_tool",
+            "times": 1
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "unknown tool",
+        "hasToolResult": true
+      },
+      "response": {
+        "content": "Recovered from unknown tool."
+      }
+    },
+    {
+      "match": {
+        "userMessage": "schema violation tool",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "get_weather",
+            "arguments": {
+              "city": "Paris"
+            }
+          }
+        ]
+      },
+      "misbehavior": {
+        "seed": 11,
+        "faults": [
+          {
+            "fault": "tool-args-schema-violation",
+            "violation": "missing-required",
+            "property": "city",
+            "times": 1
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "schema violation tool",
+        "hasToolResult": true
+      },
+      "response": {
+        "content": "Recovered from schema violation."
+      }
+    },
+    {
+      "match": {
+        "userMessage": "length stop",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "get_weather",
+            "arguments": {
+              "city": "Paris"
+            }
+          }
+        ]
+      },
+      "misbehavior": {
+        "seed": 17,
+        "faults": [
+          {
+            "fault": "stop-length-mid-tool"
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "duplicate tool id",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "id": "call_dup_1",
+            "name": "get_weather",
+            "arguments": {
+              "city": "Paris"
+            }
+          },
+          {
+            "id": "call_dup_2",
+            "name": "get_weather",
+            "arguments": {
+              "city": "Lyon"
+            }
+          }
+        ]
+      },
+      "misbehavior": {
+        "seed": 29,
+        "faults": [
+          {
+            "fault": "tool-call-id-duplicate",
+            "times": 1
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "duplicate tool id",
+        "hasToolResult": true
+      },
+      "response": {
+        "content": "Handled duplicate tool call IDs."
+      }
+    },
+    {
+      "match": {
+        "userMessage": "empty reply"
+      },
+      "response": {
+        "content": "placeholder"
+      },
+      "misbehavior": {
+        "seed": 13,
+        "faults": [
+          {
+            "fault": "empty-response"
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "refusal reply"
+      },
+      "response": {
+        "content": "placeholder"
+      },
+      "misbehavior": {
+        "seed": 19,
+        "faults": [
+          {
+            "fault": "refusal",
+            "message": "I cannot comply with that request."
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "content filter reply"
+      },
+      "response": {
+        "content": "placeholder"
+      },
+      "misbehavior": {
+        "seed": 23,
+        "faults": [
+          {
+            "fault": "content-filter"
+          }
+        ]
+      }
+    }
+  ]
+}

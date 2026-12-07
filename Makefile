@@ -1,4 +1,4 @@
-.PHONY: check fmt vet test test-race cover vet-cross clean
+.PHONY: check fmt vet test test-race test-aimock check-cassettes record cover vet-cross clean
 
 check: fmt vet test
 
@@ -18,6 +18,16 @@ test:
 
 test-race:
 	go test -race -cover ./...
+
+test-aimock:
+	go test -tags=aimock -race -v ./internal/conformance
+
+check-cassettes:
+	CGO_ENABLED=0 go test -v -run 'TestNoSecretsInTestdata|TestNoPersonalPathsOrTraceIDs|TestCassetteBodyTraceIDScannerAndGitTrackedScope' .
+
+record:
+	go test -tags="live aimock" -v -run TestRecordAimockFixtures ./internal/conformance
+	$(MAKE) check-cassettes
 
 cover:
 	CGO_ENABLED=0 go test -cover ./...

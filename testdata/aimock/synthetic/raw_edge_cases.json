@@ -1,0 +1,334 @@
+{
+  "fixtures": [
+    {
+      "match": {
+        "userMessage": "raw:anthropic-thinking"
+      },
+      "response": {
+        "raw": {
+          "wire": "anthropic",
+          "events": [
+            {
+              "type": "message_start",
+              "message": {
+                "id": "raw-anthropic-1",
+                "type": "message",
+                "role": "assistant",
+                "model": "claude-haiku-5-5",
+                "content": [],
+                "stop_reason": null,
+                "usage": {
+                  "input_tokens": 42,
+                  "output_tokens": 1,
+                  "cache_creation_input_tokens": 100,
+                  "cache_read_input_tokens": 50
+                }
+              }
+            },
+            {
+              "type": "content_block_start",
+              "index": 0,
+              "content_block": {
+                "type": "redacted_thinking",
+                "data": "cmVkYWN0ZWQtcmF3LWV4YW1wbGU="
+              }
+            },
+            {
+              "type": "content_block_stop",
+              "index": 0
+            },
+            {
+              "type": "content_block_start",
+              "index": 1,
+              "content_block": {
+                "type": "thinking",
+                "thinking": ""
+              }
+            },
+            {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": "Inspecting wire framing."
+              }
+            },
+            {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "signature_delta",
+                "signature": "sig-raw-anthropic-sse-v1"
+              }
+            },
+            {
+              "type": "content_block_stop",
+              "index": 1
+            },
+            {
+              "type": "content_block_start",
+              "index": 2,
+              "content_block": {
+                "type": "text",
+                "text": ""
+              }
+            },
+            {
+              "type": "content_block_delta",
+              "index": 2,
+              "delta": {
+                "type": "text_delta",
+                "text": "Raw Anthropic SSE ok."
+              }
+            },
+            {
+              "type": "content_block_stop",
+              "index": 2
+            },
+            {
+              "type": "message_delta",
+              "delta": {
+                "stop_reason": "end_turn"
+              },
+              "usage": {
+                "output_tokens": 18,
+                "output_tokens_details": {
+                  "thinking_tokens": 9
+                }
+              }
+            },
+            {
+              "type": "message_stop"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "match": {
+        "userMessage": "raw:gemini-thought-tool",
+        "hasToolResult": false
+      },
+      "response": {
+        "raw": {
+          "wire": "gemini",
+          "events": [
+            {
+              "candidates": [
+                {
+                  "content": {
+                    "role": "model",
+                    "parts": [
+                      {
+                        "thought": true,
+                        "text": "Checking Tokyo weather via tool.",
+                        "thoughtSignature": "sig-raw-gemini-thought-1"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "candidates": [
+                {
+                  "content": {
+                    "role": "model",
+                    "parts": [
+                      {
+                        "functionCall": {
+                          "name": "get_weather",
+                          "args": {
+                            "city": "Tokyo"
+                          }
+                        },
+                        "thoughtSignature": "sig-raw-gemini-fn-1"
+                      }
+                    ]
+                  },
+                  "finishReason": "STOP"
+                }
+              ],
+              "usageMetadata": {
+                "promptTokenCount": 20,
+                "candidatesTokenCount": 12,
+                "thoughtsTokenCount": 6,
+                "totalTokenCount": 38
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "match": {
+        "userMessage": "raw:gemini-thought-tool",
+        "hasToolResult": true
+      },
+      "response": {
+        "raw": {
+          "wire": "gemini",
+          "events": [
+            {
+              "candidates": [
+                {
+                  "content": {
+                    "role": "model",
+                    "parts": [
+                      {
+                        "text": "Tokyo is 22C via raw Gemini SSE."
+                      }
+                    ]
+                  },
+                  "finishReason": "STOP"
+                }
+              ],
+              "usageMetadata": {
+                "promptTokenCount": 35,
+                "candidatesTokenCount": 10,
+                "totalTokenCount": 45
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "match": {
+        "userMessage": "raw:openai-chat-reasoning"
+      },
+      "response": {
+        "raw": {
+          "wire": "openai-chat",
+          "events": [
+            {
+              "id": "raw-chat-1",
+              "object": "chat.completion.chunk",
+              "created": 0,
+              "model": "glm-5.3",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant",
+                    "reasoning_content": "Thinking in fenced JSON."
+                  },
+                  "finish_reason": null
+                }
+              ]
+            },
+            {
+              "id": "raw-chat-1",
+              "object": "chat.completion.chunk",
+              "created": 0,
+              "model": "glm-5.3",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "```json\n{\"city\":\"Osaka\",\"country\":\"Japan\"}\n```"
+                  },
+                  "finish_reason": "stop"
+                }
+              ],
+              "usage": {
+                "prompt_tokens": 15,
+                "completion_tokens": 25,
+                "total_tokens": 40,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 8
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "match": {
+        "userMessage": "raw:openai-responses-reasoning"
+      },
+      "response": {
+        "raw": {
+          "wire": "openai-responses",
+          "events": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "raw-resp-1",
+                "status": "in_progress",
+                "model": "gpt-4o",
+                "output": []
+              }
+            },
+            {
+              "type": "response.reasoning_summary_text.delta",
+              "item_id": "rs_1",
+              "delta": "Summarizing reasoning."
+            },
+            {
+              "type": "response.output_text.delta",
+              "item_id": "item_raw_1",
+              "delta": "Raw Responses SSE ok."
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "raw-resp-1",
+                "status": "completed",
+                "model": "gpt-4o",
+                "usage": {
+                  "input_tokens": 14,
+                  "output_tokens": 11,
+                  "total_tokens": 25,
+                  "output_tokens_details": {
+                    "reasoning_tokens": 5
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "match": {
+        "userMessage": "raw:ollama-thinking"
+      },
+      "response": {
+        "raw": {
+          "wire": "ollama",
+          "events": [
+            {
+              "model": "llama4",
+              "message": {
+                "role": "assistant",
+                "thinking": "Reasoning in NDJSON."
+              },
+              "done": false
+            },
+            {
+              "model": "llama4",
+              "message": {
+                "role": "assistant",
+                "content": "Raw Ollama NDJSON ok."
+              },
+              "done": false
+            },
+            {
+              "model": "llama4",
+              "message": {
+                "role": "assistant",
+                "content": ""
+              },
+              "done": true,
+              "done_reason": "stop",
+              "prompt_eval_count": 12,
+              "eval_count": 7
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
