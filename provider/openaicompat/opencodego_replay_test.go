@@ -3,6 +3,7 @@ package openaicompat_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -347,10 +348,14 @@ func TestOpenCodeGoInferenceLiveCassettesReplay(t *testing.T) {
 			t.Fatalf("vcr load: %v", err)
 		}
 		// Using OpenCodeGoChatCapabilities automatically selects PromptJSON for minimax-m3.1-flash.
+		mmCaps, ok := openaicompat.OpenCodeGoChatCapabilities("minimax-m3.1-flash")
+		if !ok {
+			t.Fatal("expected minimax-m3.1-flash to be a cataloged chat-completions model")
+		}
 		p := openaicompat.OpenCodeGoInference(
 			openaicompat.WithAPIKey("redacted-test-key"),
 			openaicompat.WithUserAgent("aisdk-go-live-test/"+aisdk.Version),
-			openaicompat.WithCapabilities(openaicompat.OpenCodeGoChatCapabilities("minimax-m3.1-flash")),
+			openaicompat.WithCapabilities(mmCaps),
 			openaicompat.WithHTTPClient(rec.Client()),
 		)
 		res, err := aisdk.GenerateObject[CapitalInfo](context.Background(), p.Chat("minimax-m3.1-flash"),
@@ -378,9 +383,20 @@ func TestOpenCodeGoInferenceLiveCassettesReplay(t *testing.T) {
 }
 
 func TestOpenCodeGoCatalogAndInferenceHelper(t *testing.T) {
-	if len(openaicompat.OpenCodeGoCatalog) < 35 {
-		t.Fatalf("expected full catalog snapshot, got %d entries", len(openaicompat.OpenCodeGoCatalog))
+	ids := openaicompat.OpenCodeGoModelIDs()
+	if len(ids) < 35 {
+		t.Fatalf("expected full catalog snapshot, got %d entries", len(ids))
 	}
+	if !slices.IsSorted(ids) {
+		t.Fatalf("expected OpenCodeGoModelIDs to return sorted slice, got %v", ids)
+	}
+	// Mutating returned IDs slice must not affect subsequent calls.
+	origFirst := ids[0]
+	ids[0] = "tampered"
+	if again := openaicompat.OpenCodeGoModelIDs(); again[0] != origFirst {
+		t.Fatalf("OpenCodeGoModelIDs leaked mutable slice: got %q, want %q", again[0], origFirst)
+	}
+
 	cases := []struct {
 		id       string
 		proto    openaicompat.OpenCodeGoProtocol
@@ -422,12 +438,18 @@ func TestOpenCodeGoCatalogAndInferenceHelper(t *testing.T) {
 	if pInf.BaseURL() != openaicompat.OpenCodeGoOpenAIBaseURL {
 		t.Errorf("OpenCodeGoInference BaseURL=%q, want %q", pInf.BaseURL(), openaicompat.OpenCodeGoOpenAIBaseURL)
 	}
-	caps := openaicompat.OpenCodeGoChatCapabilities("minimax-m3.1-flash")
-	if caps.NativeJSONSchema {
-		t.Errorf("expected NativeJSONSchema=false for minimax-m3.1-flash, got %+v", caps)
+	caps, ok := openaicompat.OpenCodeGoChatCapabilities("minimax-m3.1-flash")
+	if !ok || caps.NativeJSONSchema {
+		t.Errorf("expected (NativeJSONSchema=false, true) for minimax-m3.1-flash, got (%+v, %v)", caps, ok)
 	}
-	capsGLM := openaicompat.OpenCodeGoChatCapabilities("glm-5.3")
-	if !capsGLM.NativeJSONSchema {
-		t.Errorf("expected NativeJSONSchema=true for glm-5.3, got %+v", capsGLM)
+	capsGLM, ok := openaicompat.OpenCodeGoChatCapabilities("glm-5.3")
+	if !ok || !capsGLM.NativeJSONSchema {
+		t.Errorf("expected (NativeJSONSchema=true, true) for glm-5.3, got (%+v, %v)", capsGLM, ok)
+	}
+	// Non-chat-completions protocols, non-chat models, and unlisted IDs must report ok=false.
+	for _, nonChat := range []string{"claude-haiku-5-5", "minimax-m3", "gpt-5.6-luna", "text-embedding-3-small", "jev-1.14", "nonexistent"} {
+		if _, ok := openaicompat.OpenCodeGoChatCapabilities(nonChat); ok {
+			t.Errorf("expected OpenCodeGoChatCapabilities(%q) ok=false", nonChat)
+		}
 	}
 }

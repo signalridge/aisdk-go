@@ -338,9 +338,10 @@ func compileCheckREADMESnippets() {
 		}
 		fmt.Println(res.Text)
 	case openaicompat.OpenCodeGoProtocolChatCompletions:
+		caps, _ := openaicompat.OpenCodeGoChatCapabilities(specInfo.ID)
 		cp := openaicompat.OpenCodeGoInference(
 			openaicompat.WithAPIKey("your-opencode-go-key"),
-			openaicompat.WithCapabilities(openaicompat.OpenCodeGoChatCapabilities(specInfo.ID)),
+			openaicompat.WithCapabilities(caps),
 		)
 		_, _ = aisdk.GenerateText(ctx, cp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
 	case openaicompat.OpenCodeGoProtocolResponses:

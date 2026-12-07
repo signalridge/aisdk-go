@@ -562,7 +562,13 @@ func (m *messagesModel) DoStream(ctx context.Context, opts spec.CallOptions) (*s
 						return
 					}
 				case "signature_delta":
-					st.signatureBuf.WriteString(evt.Delta.Signature)
+					if evt.Delta.Signature != "" {
+						if st.signatureBuf.Len() > 0 && st.signatureBuf.String() == evt.Delta.Signature {
+							// Gateway repeated the full signature already seeded on content_block_start; avoid sig+sig.
+						} else {
+							st.signatureBuf.WriteString(evt.Delta.Signature)
+						}
+					}
 					if !yield(spec.StreamPart{Type: spec.StreamPartReasoningDelta, ID: st.id, Signature: evt.Delta.Signature}, nil) {
 						return
 					}

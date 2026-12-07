@@ -41,8 +41,20 @@ func WithTokenSource(ts spec.TokenSource) Option { return func(c *config) { c.to
 func WithBaseURL(url string) Option              { return func(c *config) { c.baseURL = url } }
 func WithUserAgent(ua string) Option             { return func(c *config) { c.userAgent = ua } }
 func WithHTTPClient(hc *http.Client) Option      { return func(c *config) { c.httpClient = hc } }
-func WithSessionHeader(header string) Option     { return func(c *config) { c.sessionHeader = header } }
-func WithSessionID(id string) Option             { return func(c *config) { c.sessionID = id } }
+
+// WithSessionHeader enables sending a per-conversation session ID in header (for
+// example, "x-opencode-session" for OpenCode Go) on chat completion requests;
+// embeddings never send the session header.
+// Precedence: per-call header (aisdk.WithHeaders) > provider client header (WithHeaders)
+// > per-call aisdk.WithSessionID > provider-level WithSessionID > per-call CallID
+// (shared across multi-step tool loops) > a fresh UUIDv7.
+func WithSessionHeader(header string) Option { return func(c *config) { c.sessionHeader = header } }
+
+// WithSessionID sets a provider-level default session ID for WithSessionHeader.
+// Because a provider-level ID is shared across all conversations using this Provider
+// instance, prefer per-call aisdk.WithSessionID (or automatic per-call UUIDv7 via
+// WithSessionHeader alone) when serving multiple independent conversations.
+func WithSessionID(id string) Option { return func(c *config) { c.sessionID = id } }
 func WithRequestHook(hook spec.RequestHook) Option {
 	return func(c *config) { c.requestHook = hook }
 }

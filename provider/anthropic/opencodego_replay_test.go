@@ -492,3 +492,115 @@ func TestAnthropicOutputConfigMergeMessageDeltaUsageAndSessionHeader(t *testing.
 		t.Fatalf("WithSessionID override mismatch: got %q", capturedSessions[1])
 	}
 }
+
+// TestAnthropicStreamSeededSignatureNoDuplicate verifies that when a gateway seeds
+// content_block.signature on content_block_start and repeats the identical full
+// signature in signature_delta, DoStream does not concatenate sig+sig, while normal
+// multi-chunk signature_delta streams still concatenate cleanly.
+func TestAnthropicStreamSeededSignatureNoDuplicate(t *testing.T) {
+	t.Run("repeated_full_signature_not_duplicated", func(t *testing.T) {
+		sse := strings.Join([]string{
+			`event: message_start`,
+			`data: {"type":"message_start","message":{"id":"m_dup","model":"claude-haiku-5-5","usage":{"input_tokens":5,"output_tokens":0}}}`,
+			``,
+			`event: content_block_start`,
+			`data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":"sig_exact_full"}}`,
+			``,
+			`event: content_block_delta`,
+			`data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"reasoning"}}`,
+			``,
+			`event: content_block_delta`,
+			`data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig_exact_full"}}`,
+			``,
+			`event: content_block_stop`,
+			`data: {"type":"content_block_stop","index":0}`,
+			``,
+			`event: content_block_start`,
+			`data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}`,
+			``,
+			`event: content_block_delta`,
+			`data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"done"}}`,
+			``,
+			`event: content_block_stop`,
+			`data: {"type":"content_block_stop","index":1}`,
+			``,
+			`event: message_delta`,
+			`data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":4}}`,
+			``,
+			`event: message_stop`,
+			`data: {"type":"message_stop"}`,
+			``,
+			``,
+		}, "\n")
+		rt := rtFunc(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: 200,
+				Header:     http.Header{"Content-Type": {"text/event-stream"}},
+				Body:       io.NopCloser(strings.NewReader(sse)),
+			}, nil
+		})
+		p := anthropic.New(anthropic.WithAPIKey("k"), anthropic.WithHTTPClient(&http.Client{Transport: rt}))
+		st, err := aisdk.StreamText(context.Background(), p.Chat("claude-haiku-5-5"), aisdk.WithPrompt("hi"))
+		if err != nil {
+			t.Fatalf("StreamText init: %v", err)
+		}
+		res, err := st.Result()
+		if err != nil {
+			t.Fatalf("StreamText Result: %v", err)
+		}
+		rp, ok := res.Content[0].(spec.ReasoningPart)
+		if !ok || rp.Signature != "sig_exact_full" || rp.Text != "reasoning" {
+			t.Fatalf("expected single signature sig_exact_full, got %+v", res.Content)
+		}
+	})
+
+	t.Run("chunked_signature_deltas_still_concatenate", func(t *testing.T) {
+		sse := strings.Join([]string{
+			`event: message_start`,
+			`data: {"type":"message_start","message":{"id":"m_chunk","model":"claude-haiku-5-5","usage":{"input_tokens":5,"output_tokens":0}}}`,
+			``,
+			`event: content_block_start`,
+			`data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}`,
+			``,
+			`event: content_block_delta`,
+			`data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"step"}}`,
+			``,
+			`event: content_block_delta`,
+			`data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig_part1_"}}`,
+			``,
+			`event: content_block_delta`,
+			`data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"part2"}}`,
+			``,
+			`event: content_block_stop`,
+			`data: {"type":"content_block_stop","index":0}`,
+			``,
+			`event: message_delta`,
+			`data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}`,
+			``,
+			`event: message_stop`,
+			`data: {"type":"message_stop"}`,
+			``,
+			``,
+		}, "\n")
+		rt := rtFunc(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: 200,
+				Header:     http.Header{"Content-Type": {"text/event-stream"}},
+				Body:       io.NopCloser(strings.NewReader(sse)),
+			}, nil
+		})
+		p := anthropic.New(anthropic.WithAPIKey("k"), anthropic.WithHTTPClient(&http.Client{Transport: rt}))
+		st, err := aisdk.StreamText(context.Background(), p.Chat("claude-haiku-5-5"), aisdk.WithPrompt("hi"))
+		if err != nil {
+			t.Fatalf("StreamText init: %v", err)
+		}
+		res, err := st.Result()
+		if err != nil {
+			t.Fatalf("StreamText Result: %v", err)
+		}
+		rp, ok := res.Content[0].(spec.ReasoningPart)
+		if !ok || rp.Signature != "sig_part1_part2" {
+			t.Fatalf("expected concatenated signature sig_part1_part2, got %+v", res.Content)
+		}
+	})
+}

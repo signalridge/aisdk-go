@@ -46,22 +46,34 @@ const (
 // OpenCodeGoModelSpec describes a model's native protocol, base URL, and key
 // capabilities from the OpenCode Go catalog snapshot.
 type OpenCodeGoModelSpec struct {
-	ID               string
-	Type             string // "chat", "embedding", or "decision"
-	Protocol         OpenCodeGoProtocol
-	RecommendedAPI   string
-	SupportedAPIs    []string
-	BaseURL          string
+	// ID is the OpenCode Go model identifier passed to Chat/Responses/Embedding.
+	ID string
+	// Type is the model modality class reported by the catalog ("chat", "embedding", or "decision").
+	Type string
+	// Protocol is the native inference wire protocol supported by aisdk-go for this model
+	// (e.g. OpenCodeGoProtocolGenerateContent for gemini-4-argon, whose catalog recommended_api is "interactions").
+	Protocol OpenCodeGoProtocol
+	// RecommendedAPI is the raw recommended_api string reported by GET /zen/go/v1/models.
+	RecommendedAPI string
+	// SupportedAPIs lists all wire protocol keys declared under the catalog entry's api object.
+	SupportedAPIs []string
+	// BaseURL is the native inference base URL corresponding to Protocol.
+	BaseURL string
+	// StructuredOutput reports whether the model natively enforces json_schema structured output.
 	StructuredOutput bool
+	// ForcedToolChoice reports whether the model supports forcing a specific tool (tool_choice="tool").
 	ForcedToolChoice bool
-	Reasoning        bool
-	ReasoningEffort  []string
+	// Reasoning reports whether the model supports extended thinking / reasoning output.
+	Reasoning bool
+	// ReasoningEffort lists the catalog-supported reasoning effort levels (e.g. "low", "high", "max"), if any.
+	ReasoningEffort []string
 }
 
-// OpenCodeGoCatalog maps OpenCode Go model IDs to their native inference protocol,
+// openCodeGoCatalog maps OpenCode Go model IDs to their native inference protocol,
 // base URL, and structured-output/reasoning capabilities (derived from the OpenCode Go
-// /zen/go/v1/models catalog snapshot).
-var OpenCodeGoCatalog = map[string]OpenCodeGoModelSpec{
+// /zen/go/v1/models catalog snapshot). Kept unexported to prevent mutation or data races;
+// use LookupOpenCodeGoModel and OpenCodeGoModelIDs to read safely.
+var openCodeGoCatalog = map[string]OpenCodeGoModelSpec{
 	"beam-contributor": {
 		ID: "beam-contributor", Type: "chat", Protocol: OpenCodeGoProtocolChatCompletions,
 		RecommendedAPI: "chat-completions", SupportedAPIs: []string{"chat-completions"},
@@ -280,9 +292,9 @@ var OpenCodeGoCatalog = map[string]OpenCodeGoModelSpec{
 	},
 }
 
-// LookupOpenCodeGoModel returns a copy of the catalog specification for modelID.
+// LookupOpenCodeGoModel returns a defensive copy of the catalog specification for modelID.
 func LookupOpenCodeGoModel(modelID string) (OpenCodeGoModelSpec, bool) {
-	m, ok := OpenCodeGoCatalog[modelID]
+	m, ok := openCodeGoCatalog[modelID]
 	if !ok {
 		return OpenCodeGoModelSpec{}, false
 	}
@@ -291,18 +303,33 @@ func LookupOpenCodeGoModel(modelID string) (OpenCodeGoModelSpec, bool) {
 	return m, true
 }
 
-// OpenCodeGoChatCapabilities returns conservative per-model ModelCapabilities for
-// OpenCode Go chat-completions models based on OpenCodeGoCatalog. Models whose
-// catalog entry omits structured_output (such as minimax-m3.1-flash) have
-// NativeJSONSchema set to false so GenerateObject(Auto) selects PromptJSON.
-func OpenCodeGoChatCapabilities(modelID string) spec.ModelCapabilities {
-	caps := PresetSpecs["opencodego"].Capabilities
-	if m, ok := OpenCodeGoCatalog[modelID]; ok {
-		caps.NativeJSONSchema = m.StructuredOutput
-		caps.ForcedToolChoice = m.ForcedToolChoice
-		caps.Reasoning = m.Reasoning
+// OpenCodeGoModelIDs returns a freshly allocated, lexicographically sorted slice of
+// all model IDs in the built-in OpenCode Go catalog snapshot.
+func OpenCodeGoModelIDs() []string {
+	ids := make([]string, 0, len(openCodeGoCatalog))
+	for id := range openCodeGoCatalog {
+		ids = append(ids, id)
 	}
-	return caps
+	slices.Sort(ids)
+	return ids
+}
+
+// OpenCodeGoChatCapabilities returns conservative per-model ModelCapabilities for
+// OpenCode Go chat-completions models based on the built-in catalog snapshot.
+// It returns (caps, true) only when modelID is a cataloged chat model whose native
+// protocol is OpenCodeGoProtocolChatCompletions; for models on other protocols
+// (such as Anthropic Messages), non-chat models (embeddings/decisions), or unlisted
+// IDs, it returns (PresetSpecs["opencodego"].Capabilities, false).
+func OpenCodeGoChatCapabilities(modelID string) (spec.ModelCapabilities, bool) {
+	caps := PresetSpecs["opencodego"].Capabilities
+	m, ok := openCodeGoCatalog[modelID]
+	if !ok || m.Type != "chat" || m.Protocol != OpenCodeGoProtocolChatCompletions {
+		return caps, false
+	}
+	caps.NativeJSONSchema = m.StructuredOutput
+	caps.ForcedToolChoice = m.ForcedToolChoice
+	caps.Reasoning = m.Reasoning
+	return caps, true
 }
 
 // OpenCodeGoInference creates an OpenAI-compatible Provider targeting OpenCode Go's

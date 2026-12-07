@@ -102,7 +102,7 @@ var PresetSpecs = map[string]PresetSpec{
 	// Official documentation: https://opencode.ai/docs/console/go/ (and https://opencode.ai/docs/go)
 	// Legacy translating gateway base URL: https://opencode.ai/zen/go/v1 (kept as default for compatibility).
 	// For native per-model inference endpoints (https://opencode.ai/inference/go/<protocol>), see
-	// OpenCodeGoInference(), OpenCodeGoCatalog, and LookupOpenCodeGoModel in opencodego_catalog.go.
+	// OpenCodeGoInference(), LookupOpenCodeGoModel, and OpenCodeGoModelIDs in opencodego_catalog.go.
 	// Clients must send a non-generic User-Agent and a stable per-conversation session ID in
 	// header "x-opencode-session" (chat/generation only; embeddings do not send it).
 	"opencodego": {
@@ -179,7 +179,11 @@ const (
 	OpenCodeGoModelMiMoV26Pro       = "mimo-v2.6-pro"
 )
 
-// OpenCodeGoModels lists the known OpenCode Go model IDs.
+// OpenCodeGoModels lists the 10 model IDs supported via the legacy OpenCode Go
+// translating gateway (https://opencode.ai/zen/go/v1). Note that qwen3.8-flash,
+// qwen3.8-max, and minimax-m3 use the Anthropic Messages protocol natively and do
+// not run on https://opencode.ai/inference/go/openai/v1; callers targeting native
+// inference endpoints should use LookupOpenCodeGoModel and OpenCodeGoModelIDs.
 var OpenCodeGoModels = []string{
 	OpenCodeGoModelDeepSeekV41Flash,
 	OpenCodeGoModelDeepSeekV4Pro,
