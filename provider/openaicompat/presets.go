@@ -100,15 +100,16 @@ var PresetSpecs = map[string]PresetSpec{
 	},
 	// OpenCode Go preset.
 	// Official documentation: https://opencode.ai/docs/console/go/ (and https://opencode.ai/docs/go)
-	// OpenAI-compatible base URL: https://opencode.ai/zen/go/v1 (endpoint /chat/completions).
+	// Legacy translating gateway base URL: https://opencode.ai/zen/go/v1 (kept as default for compatibility).
+	// For native per-model inference endpoints (https://opencode.ai/inference/go/<protocol>), see
+	// OpenCodeGoInference(), OpenCodeGoCatalog, and LookupOpenCodeGoModel in opencodego_catalog.go.
 	// Clients must send a non-generic User-Agent and a stable per-conversation session ID in
 	// header "x-opencode-session" (chat/generation only; embeddings do not send it).
-	// Known model IDs from GET /v1/models are listed in OpenCodeGoModels below.
 	"opencodego": {
 		Name:               "opencodego",
-		BaseURL:            "https://opencode.ai/zen/go/v1",
+		BaseURL:            OpenCodeGoLegacyBaseURL,
 		IncludeStreamUsage: true,
-		SessionHeader:      "x-opencode-session",
+		SessionHeader:      OpenCodeGoSessionHeader,
 		Capabilities: spec.ModelCapabilities{
 			NativeJSONSchema: true,
 			JSONObjectMode:   true,
