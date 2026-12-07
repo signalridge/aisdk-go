@@ -264,12 +264,13 @@ func (m *messagesModel) buildRequest(opts spec.CallOptions, stream bool) (map[st
 		}
 	}
 
+	var outputConfig map[string]any
 	if opts.ResponseFormat != nil && opts.ResponseFormat.Type == spec.ResponseFormatJSON && len(opts.ResponseFormat.Schema) > 0 {
 		rawSchema := opts.ResponseFormat.Schema
 		if sanitized, sErr := schema.StrictifyAnthropic(rawSchema); sErr == nil {
 			rawSchema = sanitized
 		}
-		body["output_config"] = map[string]any{
+		outputConfig = map[string]any{
 			"format": map[string]any{
 				"type":   "json_schema",
 				"schema": rawSchema,
@@ -287,9 +288,20 @@ func (m *messagesModel) buildRequest(opts spec.CallOptions, stream bool) (map[st
 				}
 			}
 		}
+		if eff, ok := pOpts["effort"]; ok && eff != nil {
+			if s, isStr := eff.(string); !isStr || s != "" {
+				if outputConfig == nil {
+					outputConfig = map[string]any{}
+				}
+				outputConfig["effort"] = eff
+			}
+		}
 		if md, ok := pOpts["metadata"]; ok && md != nil {
 			body["metadata"] = md
 		}
+	}
+	if len(outputConfig) > 0 {
+		body["output_config"] = outputConfig
 	}
 
 	return body, warnings, nil
@@ -327,7 +339,7 @@ func (m *messagesModel) DoGenerate(ctx context.Context, opts spec.CallOptions) (
 	respBody, respHdr, reqRaw, err := m.provider.client.DoJSON(
 		ctx, "anthropic", m.modelID,
 		http.MethodPost, m.provider.client.URL("/messages"),
-		payload, authHdr, opts.Headers,
+		payload, authHdr, httpx.SessionHeaders(m.provider.client, m.provider.cfg.sessionHeader, m.provider.cfg.sessionID, opts), opts.Headers,
 	)
 	if err != nil {
 		return nil, err
@@ -396,7 +408,7 @@ func (m *messagesModel) DoStream(ctx context.Context, opts spec.CallOptions) (*s
 	resp, reqRaw, err := m.provider.client.DoStream(
 		ctx, "anthropic", m.modelID,
 		http.MethodPost, m.provider.client.URL("/messages"),
-		payload, authHdr, opts.Headers,
+		payload, authHdr, httpx.SessionHeaders(m.provider.client, m.provider.cfg.sessionHeader, m.provider.cfg.sessionID, opts), opts.Headers,
 	)
 	if err != nil {
 		return nil, err
@@ -501,7 +513,11 @@ func (m *messagesModel) DoStream(ctx context.Context, opts spec.CallOptions) (*s
 					}
 				case "thinking":
 					id := fmt.Sprintf("reasoning-%d", evt.Index)
-					blocks[evt.Index] = &blockState{blockType: "thinking", id: id}
+					st := &blockState{blockType: "thinking", id: id}
+					if cb.Signature != "" {
+						st.signatureBuf.WriteString(cb.Signature)
+					}
+					blocks[evt.Index] = st
 					if !yield(spec.StreamPart{Type: spec.StreamPartReasoningStart, ID: id}, nil) {
 						return
 					}
@@ -608,6 +624,15 @@ func (m *messagesModel) DoStream(ctx context.Context, opts spec.CallOptions) (*s
 					if evt.Usage.InputTokens > 0 {
 						usage.InputTokens = evt.Usage.InputTokens
 					}
+					if evt.Usage.CacheCreationInputTokens > 0 {
+						usage.CacheCreationInputTokens = evt.Usage.CacheCreationInputTokens
+					}
+					if evt.Usage.CacheReadInputTokens > 0 {
+						usage.CacheReadInputTokens = evt.Usage.CacheReadInputTokens
+					}
+					if evt.Usage.OutputTokensDetails != nil {
+						usage.OutputTokensDetails = evt.Usage.OutputTokensDetails
+					}
 				}
 
 			case "message_stop":
@@ -667,6 +692,9 @@ type anthropicUsage struct {
 	OutputTokens             int `json:"output_tokens"`
 	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
 	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+	OutputTokensDetails      *struct {
+		ThinkingTokens int `json:"thinking_tokens"`
+	} `json:"output_tokens_details"`
 }
 
 type anthropicStreamEvent struct {
@@ -691,10 +719,15 @@ type anthropicStreamEvent struct {
 
 func mapAnthropicUsage(u anthropicUsage) spec.Usage {
 	in := u.InputTokens + u.CacheCreationInputTokens + u.CacheReadInputTokens
+	reasoning := 0
+	if u.OutputTokensDetails != nil {
+		reasoning = u.OutputTokensDetails.ThinkingTokens
+	}
 	return spec.Usage{
 		InputTokens:         in,
 		OutputTokens:        u.OutputTokens,
 		TotalTokens:         in + u.OutputTokens,
+		ReasoningTokens:     reasoning,
 		CachedInputTokens:   u.CacheReadInputTokens,
 		CacheCreationTokens: u.CacheCreationInputTokens,
 		CacheReadTokens:     u.CacheReadInputTokens,

@@ -172,10 +172,24 @@ func isAnthropicThinkingEnabled(opts spec.ProviderOptions) bool {
 	if m == nil {
 		return false
 	}
-	if v, ok := m["thinking"]; ok && v != nil {
-		return true
+	v, ok := m["thinking"]
+	if !ok || v == nil {
+		return false
 	}
-	return false
+	if mp, ok := v.(map[string]any); ok {
+		if t, _ := mp["type"].(string); t == "disabled" {
+			return false
+		}
+	}
+	if b, err := json.Marshal(v); err == nil {
+		var th struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(b, &th) == nil && th.Type == "disabled" {
+			return false
+		}
+	}
+	return true
 }
 
 func prepareObjectCallOptions(

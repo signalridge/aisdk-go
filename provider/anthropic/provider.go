@@ -35,6 +35,8 @@ type config struct {
 	allowCrossOriginRedirects bool
 	maxStreamLineBytes        int
 	disableNativeJSON         bool
+	sessionHeader             string
+	sessionID                 string
 }
 
 func WithAPIKey(key string) Option               { return func(c *config) { c.apiKey = key } }
@@ -42,6 +44,8 @@ func WithTokenSource(ts spec.TokenSource) Option { return func(c *config) { c.to
 func WithBaseURL(url string) Option              { return func(c *config) { c.baseURL = url } }
 func WithUserAgent(ua string) Option             { return func(c *config) { c.userAgent = ua } }
 func WithAPIVersion(v string) Option             { return func(c *config) { c.apiVersion = v } }
+func WithSessionHeader(header string) Option     { return func(c *config) { c.sessionHeader = header } }
+func WithSessionID(id string) Option             { return func(c *config) { c.sessionID = id } }
 func WithBeta(betas ...string) Option {
 	return func(c *config) { c.betaHeaders = append(c.betaHeaders, betas...) }
 }
@@ -79,8 +83,9 @@ func WithDisableNativeJSONSchema(disable bool) Option {
 
 // Thinking configures Anthropic extended thinking.
 type Thinking struct {
-	Type         string `json:"type"` // "enabled" or "adaptive"
+	Type         string `json:"type"` // "enabled", "adaptive", or "disabled"
 	BudgetTokens int    `json:"budget_tokens,omitempty"`
+	Display      string `json:"display,omitempty"` // "summarized" or "omitted" (adaptive thinking)
 }
 
 // CacheControl configures Anthropic prompt caching on messages or content blocks.
@@ -92,6 +97,7 @@ type CacheControl struct {
 // CallOptions provides type-safe Anthropic providerOptions.
 type CallOptions struct {
 	Thinking     *Thinking
+	Effort       string // output_config.effort: "low", "medium", "high", "xhigh", "max"
 	CacheControl *CacheControl
 	Metadata     map[string]any
 }
@@ -101,6 +107,9 @@ func WithProviderOptions(o CallOptions) spec.ProviderOptions {
 	m := make(map[string]any)
 	if o.Thinking != nil {
 		m["thinking"] = o.Thinking
+	}
+	if o.Effort != "" {
+		m["effort"] = o.Effort
 	}
 	if o.CacheControl != nil {
 		m["cacheControl"] = o.CacheControl
