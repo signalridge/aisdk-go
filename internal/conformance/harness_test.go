@@ -14,6 +14,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -400,4 +402,115 @@ func (tc *trackedReadCloser) Close() error {
 		}
 	})
 	return err
+}
+
+var (
+	recordTraceIDRe    = regexp.MustCompile(`\b(?:gw-[A-Za-z0-9_-]{6,}|chatcmpl-[A-Za-z0-9_-]{8,}|msg_[A-Za-z0-9_-]{8,}|resp_[A-Za-z0-9_-]{8,})\b`)
+	recordHexIDRe      = regexp.MustCompile(`"id"\s*:\s*"[0-9a-f]{24,}"`)
+	recordResponseIDRe = regexp.MustCompile(`"responseId"\s*:\s*"[A-Za-z0-9_-]{12,}"`)
+	recordCreatedRe    = regexp.MustCompile(`"(created(?:_at)?|completed_at)"\s*:\s*[0-9]{9,}`)
+	recordCreateTimeRe = regexp.MustCompile(`"createTime"\s*:\s*"[0-9]{4}-[0-9]{2}-[0-9]{2}T[^"]+"`)
+)
+
+func sanitizeRecordedFixtureJSON(raw []byte) []byte {
+	s := string(raw)
+	s = recordTraceIDRe.ReplaceAllString(s, "REDACTED")
+	s = recordHexIDRe.ReplaceAllString(s, `"id":"REDACTED"`)
+	s = recordResponseIDRe.ReplaceAllString(s, `"responseId":"REDACTED"`)
+	s = recordCreatedRe.ReplaceAllString(s, `"$1":0`)
+	s = recordCreateTimeRe.ReplaceAllString(s, `"createTime":"1970-01-01T00:00:00Z"`)
+	return []byte(s)
+}
+
+// collectRecordedFixtures walks recordRoot recursively for aimock-generated
+// *.json fixture files (aimock writes under <recordRoot>/recorded/<testId-slug>/...),
+// verifies apiKey never appears in any file, scrubs traceable upstream IDs and
+// timestamps, and writes deterministic per-protocol fixture files into outDir.
+func collectRecordedFixtures(t *testing.T, recordRoot, apiKey string, slugToFile map[string]string, outDir string) int {
+	t.Helper()
+
+	bySlug := make(map[string][]json.RawMessage, len(slugToFile))
+	var discovered []string
+
+	err := filepath.WalkDir(recordRoot, func(path string, d os.DirEntry, walkErr error) error {
+		if walkErr != nil || d.IsDir() || !strings.HasSuffix(path, ".json") {
+			return walkErr
+		}
+		rel, err := filepath.Rel(recordRoot, path)
+		if err != nil {
+			return err
+		}
+		discovered = append(discovered, filepath.ToSlash(rel))
+
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("read %s: %w", rel, err)
+		}
+		if apiKey != "" && strings.Contains(string(raw), apiKey) {
+			return fmt.Errorf("SECURITY VIOLATION: aimock persisted API key into %s", rel)
+		}
+		sanitized := sanitizeRecordedFixtureJSON(raw)
+		if apiKey != "" && strings.Contains(string(sanitized), apiKey) {
+			return fmt.Errorf("SECURITY VIOLATION: sanitized fixture %s still contains API key", rel)
+		}
+
+		var file struct {
+			Fixtures []json.RawMessage `json:"fixtures"`
+		}
+		if err := json.Unmarshal(sanitized, &file); err != nil {
+			return fmt.Errorf("decode recorded file %s: %w", rel, err)
+		}
+
+		// Match path segment against known slugs (e.g. recorded/<slug>/<provider>.json).
+		segments := strings.Split(filepath.ToSlash(rel), "/")
+		matchedSlug := ""
+		for _, seg := range segments {
+			if _, ok := slugToFile[seg]; ok {
+				matchedSlug = seg
+				break
+			}
+		}
+		if matchedSlug == "" {
+			return fmt.Errorf("recorded fixture %s did not match any expected slug in %v", rel, slugToFile)
+		}
+		bySlug[matchedSlug] = append(bySlug[matchedSlug], file.Fixtures...)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("collect recorded fixtures under %s: %v (discovered=%v)", recordRoot, err, discovered)
+	}
+
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", outDir, err)
+	}
+
+	slugs := make([]string, 0, len(slugToFile))
+	for slug := range slugToFile {
+		slugs = append(slugs, slug)
+	}
+	sort.Strings(slugs)
+
+	written := 0
+	for _, slug := range slugs {
+		outName := slugToFile[slug]
+		merged := bySlug[slug]
+		if len(merged) == 0 {
+			t.Fatalf("no recorded fixtures captured for slug %q (discovered files: %v)", slug, discovered)
+		}
+		doc := struct {
+			Fixtures []json.RawMessage `json:"fixtures"`
+		}{Fixtures: merged}
+		pretty, err := json.MarshalIndent(doc, "", "  ")
+		if err != nil {
+			t.Fatalf("marshal %s: %v", outName, err)
+		}
+		pretty = append(pretty, '\n')
+		dest := filepath.Join(outDir, outName)
+		if err := os.WriteFile(dest, pretty, 0o644); err != nil {
+			t.Fatalf("write %s: %v", dest, err)
+		}
+		t.Logf("saved %d sanitized real fixture(s) -> %s", len(merged), dest)
+		written++
+	}
+	return written
 }

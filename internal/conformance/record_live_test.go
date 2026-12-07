@@ -4,10 +4,8 @@ package conformance_test
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -23,14 +21,6 @@ const (
 	openCodeGoOpenAIUpstream    = "https://opencode.ai/inference/go/openai"
 	openCodeGoAnthropicUpstream = "https://opencode.ai/inference/go/anthropic"
 	openCodeGoGeminiUpstream    = "https://opencode.ai/inference/go/google"
-)
-
-var (
-	recordTraceIDRe    = regexp.MustCompile(`\b(?:gw-[A-Za-z0-9_-]{6,}|chatcmpl-[A-Za-z0-9_-]{8,}|msg_[A-Za-z0-9_-]{8,}|resp_[A-Za-z0-9_-]{8,})\b`)
-	recordHexIDRe      = regexp.MustCompile(`"id"\s*:\s*"[0-9a-f]{24,}"`)
-	recordResponseIDRe = regexp.MustCompile(`"responseId"\s*:\s*"[A-Za-z0-9_-]{12,}"`)
-	recordCreatedRe    = regexp.MustCompile(`"(created(?:_at)?|completed_at)"\s*:\s*[0-9]{9,}`)
-	recordCreateTimeRe = regexp.MustCompile(`"createTime"\s*:\s*"[0-9]{4}-[0-9]{2}-[0-9]{2}T[^"]+"`)
 )
 
 // TestRecordAimockFixtures refreshes real upstream recordings under
@@ -172,77 +162,14 @@ func TestRecordAimockFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve recorded dir: %v", err)
 	}
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		t.Fatalf("mkdir recorded dir: %v", err)
-	}
-
 	slugToFile := map[string]string{
 		"recorded-anthropic":        "anthropic.json",
 		"recorded-openai-chat":      "openai_chat.json",
 		"recorded-openai-responses": "openai_responses.json",
 		"recorded-gemini":           "gemini.json",
 	}
-
-	written := 0
-	for slug, outName := range slugToFile {
-		slugDir := filepath.Join(tmpDir, slug)
-		entries, err := os.ReadDir(slugDir)
-		if err != nil {
-			t.Fatalf("read recorded subdir %s: %v", slug, err)
-		}
-		var merged []json.RawMessage
-		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
-				continue
-			}
-			raw, err := os.ReadFile(filepath.Join(slugDir, e.Name()))
-			if err != nil {
-				t.Fatalf("read %s: %v", e.Name(), err)
-			}
-			if strings.Contains(string(raw), apiKey) {
-				t.Fatalf("SECURITY VIOLATION: aimock persisted API key into %s", e.Name())
-			}
-			sanitized := sanitizeRecordedFixtureJSON(raw)
-			if strings.Contains(string(sanitized), apiKey) {
-				t.Fatalf("SECURITY VIOLATION: sanitized fixture still contains API key")
-			}
-			var file struct {
-				Fixtures []json.RawMessage `json:"fixtures"`
-			}
-			if err := json.Unmarshal(sanitized, &file); err != nil {
-				t.Fatalf("decode recorded file %s: %v", e.Name(), err)
-			}
-			merged = append(merged, file.Fixtures...)
-		}
-		if len(merged) == 0 {
-			t.Fatalf("no recorded fixtures captured for %s", slug)
-		}
-		doc := struct {
-			Fixtures []json.RawMessage `json:"fixtures"`
-		}{Fixtures: merged}
-		pretty, err := json.MarshalIndent(doc, "", "  ")
-		if err != nil {
-			t.Fatalf("marshal %s: %v", outName, err)
-		}
-		pretty = append(pretty, '\n')
-		dest := filepath.Join(outDir, outName)
-		if err := os.WriteFile(dest, pretty, 0o644); err != nil {
-			t.Fatalf("write %s: %v", dest, err)
-		}
-		t.Logf("saved %d sanitized real fixture(s) -> %s", len(merged), dest)
-		written++
-	}
+	written := collectRecordedFixtures(t, tmpDir, apiKey, slugToFile, outDir)
 	if written != len(slugToFile) {
 		t.Fatalf("written=%d, want %d", written, len(slugToFile))
 	}
-}
-
-func sanitizeRecordedFixtureJSON(raw []byte) []byte {
-	s := string(raw)
-	s = recordTraceIDRe.ReplaceAllString(s, "REDACTED")
-	s = recordHexIDRe.ReplaceAllString(s, `"id":"REDACTED"`)
-	s = recordResponseIDRe.ReplaceAllString(s, `"responseId":"REDACTED"`)
-	s = recordCreatedRe.ReplaceAllString(s, `"$1":0`)
-	s = recordCreateTimeRe.ReplaceAllString(s, `"createTime":"1970-01-01T00:00:00Z"`)
-	return []byte(s)
 }

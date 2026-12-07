@@ -1011,85 +1011,143 @@ func TestRawPassthroughEdgeCases(t *testing.T) {
 }
 
 // TestAimockRecordModeForwardsKeyAndNeverPersists verifies aimock's --record
-// mode end-to-end against a local upstream HTTP server: the caller's API key is
-// forwarded upstream so live authentication works, and the persisted fixture
-// file written by aimock never contains the API key or session headers.
+// mode and collectRecordedFixtures end-to-end against a local upstream HTTP
+// server across all 4 recorded protocols (Anthropic, OpenAI Chat, OpenAI
+// Responses, Gemini): the caller's API key is forwarded upstream, aimock
+// persists fixtures under its actual directory layout (<fixtures>/recorded/<slug>/),
+// and collected output never contains the API key, cookies, or traceable IDs.
 func TestAimockRecordModeForwardsKeyAndNeverPersists(t *testing.T) {
 	requireAimock(t)
 
 	const sentinelKey = "sk-test-record-forward-sentinel-987654321"
-	var sawAuthHeader atomic.Bool
+	var sawBearer, sawAnthropicKey, sawGeminiKey atomic.Bool
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") == "Bearer "+sentinelKey {
-			sawAuthHeader.Store(true)
+			sawBearer.Store(true)
+		}
+		if r.Header.Get("x-api-key") == sentinelKey {
+			sawAnthropicKey.Store(true)
+		}
+		if r.Header.Get("x-goog-api-key") == sentinelKey {
+			sawGeminiKey.Store(true)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Set-Cookie", "session=secret-cookie-value")
-		_, _ = fmt.Fprint(w, `{"id":"rec-1","object":"chat.completion","created":0,"model":"gpt-4o","choices":[{"index":0,"message":{"role":"assistant","content":"PONG"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`)
+		switch {
+		case strings.Contains(r.URL.Path, "/messages"):
+			_, _ = fmt.Fprint(w, `{"id":"msg_01XFDUDYJgAACzvnptvVoYEL","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"text","text":"PONG"}],"stop_reason":"end_turn","usage":{"input_tokens":5,"output_tokens":2}}`)
+		case strings.Contains(r.URL.Path, "/responses"):
+			_, _ = fmt.Fprint(w, `{"id":"resp_68a1b2c3d4e5f67890","object":"response","created_at":1796561571,"status":"completed","model":"gpt-5.6-luna","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"PONG"}]}],"usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7}}`)
+		case strings.Contains(r.URL.Path, "/v1beta/models/"):
+			_, _ = fmt.Fprint(w, `{"responseId":"pVQWa-S_EZnYodAP6fXmoA4","candidates":[{"content":{"role":"model","parts":[{"text":"PONG"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2,"totalTokenCount":7}}`)
+		default:
+			_, _ = fmt.Fprint(w, `{"id":"chatcmpl-9AbCdEfGhIjKlMnO","object":"chat.completion","created":1796561571,"model":"glm-5.3","choices":[{"index":0,"message":{"role":"assistant","content":"PONG"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`)
+		}
 	}))
 	defer upstream.Close()
 
-	// Use npx directly when testing against a host loopback upstream (Docker containers
-	// cannot reach host 127.0.0.1 reliably across all CI runners without host-gateway).
 	npxPath, err := exec.LookPath("npx")
 	if err != nil {
 		t.Skip("npx not available for local record-mode test")
 	}
 
-	tmpDir := t.TempDir()
-	proc, err := startAimockNPX(npxPath, tmpDir, []string{
+	recordDir := t.TempDir()
+	proc, err := startAimockNPX(npxPath, recordDir, []string{
 		"--record",
 		"--provider-openai", upstream.URL,
+		"--provider-anthropic", upstream.URL,
+		"--provider-gemini", upstream.URL,
 	})
 	if err != nil {
 		t.Fatalf("start aimock record server: %v", err)
 	}
 	defer proc.stop()
 
-	m := openai.New(
-		openai.WithBaseURL(proc.baseURL+"/v1"),
-		openai.WithAPIKey(sentinelKey),
-	).Chat("gpt-4o")
-
-	res, err := aisdk.GenerateText(testCtx(t), m,
-		aisdk.WithPrompt("record-check-ping"),
+	// Exercise all 4 protocols using the exact same X-Test-Id snapshot slugs as record_live_test.go.
+	if res, err := aisdk.GenerateText(testCtx(t),
+		anthropic.New(
+			anthropic.WithBaseURL(proc.baseURL+"/v1"),
+			anthropic.WithAPIKey(sentinelKey),
+			anthropic.WithRequestHook(testIDHook("recorded-anthropic", nil)),
+		).Chat("claude-haiku-5-5"),
+		aisdk.WithPrompt("recorded:anthropic-ping"),
 		aisdk.WithMaxRetries(0),
-	)
-	if err != nil {
-		t.Fatalf("GenerateText through record proxy failed: %v", err)
-	}
-	if res.Text != "PONG" {
-		t.Fatalf("text = %q, want PONG", res.Text)
-	}
-	if !sawAuthHeader.Load() {
-		t.Fatal("upstream did not receive forwarded Authorization header")
+	); err != nil || res.Text != "PONG" {
+		t.Fatalf("anthropic record failed: res=%v err=%v", res, err)
 	}
 
-	// Verify at least one fixture file was persisted and NONE contain the key or cookie.
-	var savedFiles int
-	walkErr := filepath.WalkDir(tmpDir, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".json") {
-			return err
-		}
-		savedFiles++
-		raw, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return readErr
+	if res, err := aisdk.GenerateText(testCtx(t),
+		openaicompat.OpenCodeGo(
+			openaicompat.WithBaseURL(proc.baseURL+"/v1"),
+			openaicompat.WithAPIKey(sentinelKey),
+			openaicompat.WithRequestHook(testIDHook("recorded-openai-chat", nil)),
+		).Chat("glm-5.3"),
+		aisdk.WithPrompt("recorded:chat-ping"),
+		aisdk.WithMaxRetries(0),
+	); err != nil || res.Text != "PONG" {
+		t.Fatalf("openai-chat record failed: res=%v err=%v", res, err)
+	}
+
+	if res, err := aisdk.GenerateText(testCtx(t),
+		openai.New(
+			openai.WithBaseURL(proc.baseURL+"/v1"),
+			openai.WithAPIKey(sentinelKey),
+			openai.WithRequestHook(testIDHook("recorded-openai-responses", nil)),
+		).Responses("gpt-5.6-luna"),
+		aisdk.WithPrompt("recorded:responses-ping"),
+		aisdk.WithMaxRetries(0),
+	); err != nil || res.Text != "PONG" {
+		t.Fatalf("openai-responses record failed: res=%v err=%v", res, err)
+	}
+
+	if res, err := aisdk.GenerateText(testCtx(t),
+		gemini.New(
+			gemini.WithBaseURL(proc.baseURL+"/v1beta"),
+			gemini.WithAPIKey(sentinelKey),
+			gemini.WithRequestHook(testIDHook("recorded-gemini", nil)),
+		).Chat("gemini-4-argon"),
+		aisdk.WithPrompt("recorded:gemini-ping"),
+		aisdk.WithMaxRetries(0),
+	); err != nil || res.Text != "PONG" {
+		t.Fatalf("gemini record failed: res=%v err=%v", res, err)
+	}
+
+	if !sawBearer.Load() || !sawAnthropicKey.Load() || !sawGeminiKey.Load() {
+		t.Fatalf("upstream auth forwarding incomplete: bearer=%v anthropic=%v gemini=%v",
+			sawBearer.Load(), sawAnthropicKey.Load(), sawGeminiKey.Load())
+	}
+
+	outDir := t.TempDir()
+	slugToFile := map[string]string{
+		"recorded-anthropic":        "anthropic.json",
+		"recorded-openai-chat":      "openai_chat.json",
+		"recorded-openai-responses": "openai_responses.json",
+		"recorded-gemini":           "gemini.json",
+	}
+	written := collectRecordedFixtures(t, recordDir, sentinelKey, slugToFile, outDir)
+	if written != len(slugToFile) {
+		t.Fatalf("written=%d, want %d", written, len(slugToFile))
+	}
+
+	for _, name := range slugToFile {
+		raw, err := os.ReadFile(filepath.Join(outDir, name))
+		if err != nil {
+			t.Fatalf("read collected %s: %v", name, err)
 		}
 		s := string(raw)
-		if strings.Contains(s, sentinelKey) {
-			t.Errorf("recorded fixture %s persisted API key!", path)
+		for _, forbidden := range []string{
+			sentinelKey,
+			"secret-cookie-value",
+			"set-cookie",
+			"msg_01XFDUDYJgAACzvnptvVoYEL",
+			"resp_68a1b2c3d4e5f67890",
+			"chatcmpl-9AbCdEfGhIjKlMnO",
+			"1796561571",
+		} {
+			if strings.Contains(strings.ToLower(s), strings.ToLower(forbidden)) {
+				t.Errorf("collected %s leaked %q", name, forbidden)
+			}
 		}
-		if strings.Contains(s, "secret-cookie-value") || strings.Contains(strings.ToLower(s), "set-cookie") {
-			t.Errorf("recorded fixture %s persisted cookie!", path)
-		}
-		return nil
-	})
-	if walkErr != nil {
-		t.Fatalf("walk recorded dir: %v", walkErr)
-	}
-	if savedFiles == 0 {
-		t.Fatal("expected aimock --record to persist at least one fixture file")
 	}
 }
 
