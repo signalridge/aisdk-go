@@ -20,7 +20,8 @@ import (
 
 // TestHardRuleNoGetenvInLibraryCode statically enforces the hard rule that
 // library code never calls os.Getenv, os.LookupEnv, or os.Environ.
-// Only files explicitly tagged `//go:build live` may read environment variables.
+// Only integration test files explicitly tagged `//go:build live` or
+// `//go:build aimock` (`_test.go`) may read environment variables.
 func TestHardRuleNoGetenvInLibraryCode(t *testing.T) {
 	fset := token.NewFileSet()
 	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
@@ -40,7 +41,11 @@ func TestHardRuleNoGetenvInLibraryCode(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if strings.Contains(string(src[:min(256, len(src))]), "//go:build live") {
+		hdr := string(src[:min(256, len(src))])
+		if strings.Contains(hdr, "//go:build live") {
+			return nil
+		}
+		if strings.HasSuffix(path, "_test.go") && strings.Contains(hdr, "//go:build aimock") {
 			return nil
 		}
 		file, err := parser.ParseFile(fset, path, src, 0)

@@ -26,9 +26,37 @@ import (
 
 const (
 	aimockVersion     = "1.49.3"
-	aimockDockerImage = "ghcr.io/copilotkit/aimock:" + aimockVersion
+	aimockImageDigest = "sha256:efa90eaa041bf4587a5328c70f2ae9c2a6edc267b90ee2c309d37d0ae7c86516"
+	aimockDockerImage = "ghcr.io/copilotkit/aimock:" + aimockVersion + "@" + aimockImageDigest
 	aimockNPMPackage  = "@copilotkit/aimock@" + aimockVersion
+	aimockDockerLabel = "aisdk-go-aimock=1"
+	aimockPIDLabelKey = "aisdk-go-aimock-pid"
 )
+
+// aimockStdinWatchdogJS spawns llmock and terminates it immediately with SIGKILL
+// if stdin closes (for example when `go test -timeout` panics and bypasses
+// TestMain cleanup) or on SIGTERM/SIGINT.
+const aimockStdinWatchdogJS = `
+const { spawn } = require("node:child_process");
+const child = spawn("llmock", process.argv.slice(1), {
+  stdio: ["ignore", "inherit", "inherit"],
+  shell: process.platform === "win32",
+});
+let done = false;
+const die = () => {
+  if (done) return;
+  done = true;
+  try { child.kill("SIGKILL"); } catch {}
+  process.exit(0);
+};
+process.stdin.resume();
+process.stdin.on("end", die);
+process.stdin.on("close", die);
+process.on("SIGTERM", die);
+process.on("SIGINT", die);
+child.on("error", (err) => { console.error(err); process.exit(1); });
+child.on("exit", (code) => { done = true; process.exit(code ?? 0); });
+`
 
 var (
 	aimockBaseURL    string
@@ -49,6 +77,10 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
+	if dockerPath, err := exec.LookPath("docker"); err == nil && dockerDaemonReady(dockerPath) {
+		sweepStaleDockerContainers(dockerPath)
+	}
+
 	proc, skipReason, err := startAimockServer(fixturesDir, nil)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "conformance: failed to start aimock: %v\n", err)
@@ -59,6 +91,10 @@ func TestMain(m *testing.M) {
 		aimockRunner = proc.runner
 		defer proc.stop()
 	} else {
+		if os.Getenv("CI") != "" || os.Getenv("AIMOCK_REQUIRED") != "" {
+			fmt.Fprintf(os.Stderr, "conformance: aimock is required (CI/AIMOCK_REQUIRED set) but unavailable: %s\n", skipReason)
+			os.Exit(1)
+		}
 		aimockSkipReason = skipReason
 	}
 
@@ -124,6 +160,39 @@ func dockerDaemonReady(dockerPath string) bool {
 	return cmd.Run() == nil
 }
 
+// sweepStaleDockerContainers removes any leftover containers created by prior
+// aborted test runs whose owning Go test PID is no longer alive.
+func sweepStaleDockerContainers(dockerPath string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, dockerPath,
+		"ps", "-a",
+		"--filter", "label="+aimockDockerLabel,
+		"--format", `{{.ID}} {{.Label "`+aimockPIDLabelKey+`"}}`,
+	).Output()
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		cid := fields[0]
+		ownerAlive := false
+		if len(fields) >= 2 {
+			if pid, pErr := strconv.Atoi(fields[1]); pErr == nil && processAlive(pid) {
+				ownerAlive = true
+			}
+		}
+		if !ownerAlive {
+			rmCtx, rmCancel := context.WithTimeout(context.Background(), 5*time.Second)
+			_ = exec.CommandContext(rmCtx, dockerPath, "rm", "-f", cid).Run()
+			rmCancel()
+		}
+	}
+}
+
 func pickFreePort() (int, error) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -151,9 +220,16 @@ func startAimockDocker(dockerPath, fixturesDir string, writable bool, extraArgs 
 
 	args := []string{
 		"run", "--rm",
+		"--label", aimockDockerLabel,
+		"--label", fmt.Sprintf("%s=%d", aimockPIDLabelKey, os.Getpid()),
 		"--name", containerName,
 		"-p", fmt.Sprintf("127.0.0.1:%s:%s", portStr, portStr),
 		"-v", mountSpec,
+	}
+	if writable {
+		args = append(args, dockerUserArgs()...)
+	}
+	args = append(args,
 		aimockDockerImage,
 		"-h", "0.0.0.0",
 		"-p", portStr,
@@ -162,12 +238,13 @@ func startAimockDocker(dockerPath, fixturesDir string, writable bool, extraArgs 
 		"--policy", "authErrors=native",
 		"--journal-max", "0",
 		"--log-level", "warn",
-	}
+	)
 	args = append(args, extraArgs...)
 
 	var stderr bytes.Buffer
 	cmd := exec.Command(dockerPath, args...)
 	cmd.Stderr = &stderr
+	configureCmdProcessGroup(cmd)
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start docker container: %w", err)
 	}
@@ -181,13 +258,7 @@ func startAimockDocker(dockerPath, fixturesDir string, writable bool, extraArgs 
 			rmCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			_ = exec.CommandContext(rmCtx, dockerPath, "rm", "-f", containerName).Run()
-			if cmd.Process != nil {
-				_ = cmd.Process.Kill()
-			}
-			select {
-			case <-done:
-			case <-time.After(3 * time.Second):
-			}
+			killCmdProcessGroup(cmd, done)
 		})
 	}
 
@@ -209,7 +280,7 @@ func startAimockNPX(npxPath, fixturesDir string, extraArgs []string) (*aimockPro
 	args := []string{
 		"-y",
 		"-p", aimockNPMPackage,
-		"llmock",
+		"node", "-e", aimockStdinWatchdogJS, "--",
 		"-h", "127.0.0.1",
 		"-p", portStr,
 		"-f", fixturesDir,
@@ -223,7 +294,13 @@ func startAimockNPX(npxPath, fixturesDir string, extraArgs []string) (*aimockPro
 	var stderr bytes.Buffer
 	cmd := exec.Command(npxPath, args...)
 	cmd.Stderr = &stderr
+	configureCmdProcessGroup(cmd)
+	stdinPipe, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, fmt.Errorf("stdin pipe for npx aimock: %w", err)
+	}
 	if err := cmd.Start(); err != nil {
+		_ = stdinPipe.Close()
 		return nil, fmt.Errorf("start npx aimock: %w", err)
 	}
 
@@ -233,19 +310,8 @@ func startAimockNPX(npxPath, fixturesDir string, extraArgs []string) (*aimockPro
 	var stopOnce sync.Once
 	stop := func() {
 		stopOnce.Do(func() {
-			if cmd.Process != nil {
-				_ = cmd.Process.Signal(os.Interrupt)
-				select {
-				case <-done:
-					return
-				case <-time.After(2 * time.Second):
-					_ = cmd.Process.Kill()
-				}
-			}
-			select {
-			case <-done:
-			case <-time.After(3 * time.Second):
-			}
+			_ = stdinPipe.Close()
+			killCmdProcessGroup(cmd, done)
 		})
 	}
 
@@ -406,20 +472,162 @@ func (tc *trackedReadCloser) Close() error {
 
 var (
 	recordTraceIDRe    = regexp.MustCompile(`\b(?:gw-[A-Za-z0-9_-]{6,}|chatcmpl-[A-Za-z0-9_-]{8,}|msg_[A-Za-z0-9_-]{8,}|resp_[A-Za-z0-9_-]{8,})\b`)
-	recordHexIDRe      = regexp.MustCompile(`"id"\s*:\s*"[0-9a-f]{24,}"`)
-	recordResponseIDRe = regexp.MustCompile(`"responseId"\s*:\s*"[A-Za-z0-9_-]{12,}"`)
-	recordCreatedRe    = regexp.MustCompile(`"(created(?:_at)?|completed_at)"\s*:\s*[0-9]{9,}`)
-	recordCreateTimeRe = regexp.MustCompile(`"createTime"\s*:\s*"[0-9]{4}-[0-9]{2}-[0-9]{2}T[^"]+"`)
+	recordToolCallIDRe = regexp.MustCompile(`\b(?:call|toolu|fc)_[A-Za-z0-9_-]{6,}\b`)
+	recordHexIDStrRe   = regexp.MustCompile(`^[0-9a-f]{24,}$`)
+	recordISOTimeRe    = regexp.MustCompile(`^20[0-9]{2}-[0-9]{2}-[0-9]{2}T`)
 )
 
+var sensitiveFixtureKeys = map[string]bool{
+	"authorization":             true,
+	"proxy-authorization":       true,
+	"cookie":                    true,
+	"set-cookie":                true,
+	"x-api-key":                 true,
+	"x-goog-api-key":            true,
+	"api-key":                   true,
+	"xi-api-key":                true,
+	"cf-ray":                    true,
+	"cf-placement":              true,
+	"x-opencode-log-id":         true,
+	"x-opencode-session":        true,
+	"x-request-id":              true,
+	"request-id":                true,
+	"x-trace-id":                true,
+	"traceparent":               true,
+	"tracestate":                true,
+	"anthropic-organization-id": true,
+	"openai-organization":       true,
+	"openai-project":            true,
+}
+
+type fixtureSanitizer struct {
+	toolIDMap map[string]string
+	toolSeq   int
+}
+
+func (s *fixtureSanitizer) redactToolID(orig string) string {
+	if strings.HasPrefix(orig, "call_redacted_") {
+		return orig
+	}
+	if mapped, ok := s.toolIDMap[orig]; ok {
+		return mapped
+	}
+	s.toolSeq++
+	mapped := fmt.Sprintf("call_redacted_%d", s.toolSeq)
+	s.toolIDMap[orig] = mapped
+	return mapped
+}
+
+func (s *fixtureSanitizer) scrubString(val string) string {
+	out := recordTraceIDRe.ReplaceAllString(val, "REDACTED")
+	out = recordToolCallIDRe.ReplaceAllStringFunc(out, s.redactToolID)
+	return out
+}
+
+func (s *fixtureSanitizer) walk(node any) any {
+	switch v := node.(type) {
+	case map[string]any:
+		isToolObj := false
+		if _, hasName := v["name"]; hasName {
+			if _, hasArgs := v["arguments"]; hasArgs {
+				isToolObj = true
+			} else if _, hasIn := v["input"]; hasIn {
+				isToolObj = true
+			}
+		}
+		if typ, ok := v["type"].(string); ok && (typ == "toolCall" || typ == "customToolCall" || typ == "custom") {
+			isToolObj = true
+		}
+
+		out := make(map[string]any, len(v))
+		for k, val := range v {
+			lower := strings.ToLower(k)
+			if sensitiveFixtureKeys[lower] {
+				continue
+			}
+			switch k {
+			case "reasoningSignature":
+				if str, ok := val.(string); ok && str != "" {
+					out[k] = "REDACTED"
+					continue
+				}
+			case "redactedThinking":
+				if arr, ok := val.([]any); ok {
+					redacted := make([]any, len(arr))
+					for i, item := range arr {
+						if str, ok := item.(string); ok && str != "" {
+							redacted[i] = "REDACTED"
+						} else {
+							redacted[i] = item
+						}
+					}
+					out[k] = redacted
+					continue
+				}
+			case "toolCallId":
+				if str, ok := val.(string); ok && str != "" {
+					out[k] = s.redactToolID(str)
+					continue
+				}
+			case "id":
+				if str, ok := val.(string); ok && str != "" {
+					if isToolObj || recordToolCallIDRe.MatchString(str) {
+						out[k] = s.redactToolID(str)
+						continue
+					}
+					if recordTraceIDRe.MatchString(str) || recordHexIDStrRe.MatchString(str) {
+						out[k] = "REDACTED"
+						continue
+					}
+				}
+			case "responseId":
+				if str, ok := val.(string); ok && len(str) >= 12 {
+					out[k] = "REDACTED"
+					continue
+				}
+			case "created", "created_at", "completed_at":
+				if num, ok := val.(float64); ok && num >= 1e8 {
+					out[k] = 0
+					continue
+				}
+			case "createTime":
+				if str, ok := val.(string); ok && recordISOTimeRe.MatchString(str) {
+					out[k] = "1970-01-01T00:00:00Z"
+					continue
+				}
+			}
+			out[k] = s.walk(val)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, item := range v {
+			out[i] = s.walk(item)
+		}
+		return out
+	case string:
+		return s.scrubString(v)
+	default:
+		return node
+	}
+}
+
+// sanitizeRecordedFixtureJSON structurally scrubs upstream traceable IDs,
+// tool-call IDs (call_/toolu_/fc_), reasoning signatures, redacted thinking
+// blobs, timestamps, and sensitive headers from an aimock recorded fixture.
 func sanitizeRecordedFixtureJSON(raw []byte) []byte {
-	s := string(raw)
-	s = recordTraceIDRe.ReplaceAllString(s, "REDACTED")
-	s = recordHexIDRe.ReplaceAllString(s, `"id":"REDACTED"`)
-	s = recordResponseIDRe.ReplaceAllString(s, `"responseId":"REDACTED"`)
-	s = recordCreatedRe.ReplaceAllString(s, `"$1":0`)
-	s = recordCreateTimeRe.ReplaceAllString(s, `"createTime":"1970-01-01T00:00:00Z"`)
-	return []byte(s)
+	var doc any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		s := &fixtureSanitizer{toolIDMap: make(map[string]string)}
+		return []byte(s.scrubString(string(raw)))
+	}
+	s := &fixtureSanitizer{toolIDMap: make(map[string]string)}
+	cleaned := s.walk(doc)
+	b, err := json.Marshal(cleaned)
+	if err != nil {
+		return raw
+	}
+	return b
 }
 
 type recordedSlugSpec struct {
@@ -435,7 +643,8 @@ type fixtureProvenance struct {
 
 // collectRecordedFixtures walks recordRoot recursively for aimock-generated
 // *.json fixture files (aimock writes under <recordRoot>/recorded/<testId-slug>/...),
-// verifies apiKey never appears in any file, scrubs traceable upstream IDs and
+// verifies apiKey never appears in any file, scrubs traceable upstream IDs,
+// tool-call IDs, reasoning signatures, redacted thinking payloads, and
 // timestamps, and writes deterministic per-protocol fixture files into outDir.
 func collectRecordedFixtures(t *testing.T, recordRoot, apiKey string, slugSpecs map[string]recordedSlugSpec, outDir string) int {
 	t.Helper()

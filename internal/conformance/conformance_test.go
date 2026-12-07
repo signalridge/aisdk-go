@@ -36,6 +36,14 @@ const (
 	invalidToolArgsOllama500     invalidToolArgsBehavior = "ollama-500"
 )
 
+type refusalBehavior string
+
+const (
+	refusalUnsupported         refusalBehavior = ""
+	refusalContentFilterError  refusalBehavior = "content-filter-error"
+	refusalFinishContentFilter refusalBehavior = "finish-content-filter"
+)
+
 // providerEntry defines one row of the cross-provider conformance table.
 // Adding a new provider requires only adding a single entry here.
 type providerEntry struct {
@@ -48,7 +56,7 @@ type providerEntry struct {
 	invalidToolArgs         invalidToolArgsBehavior
 	supportsStopLengthTool  bool
 	supportsDuplicateToolID bool
-	supportsRefusal         bool
+	refusalMode             refusalBehavior
 	supportsContentFilter   bool
 }
 
@@ -71,7 +79,7 @@ var conformanceProviders = []providerEntry{
 		invalidToolArgs:         invalidToolArgsRecover,
 		supportsStopLengthTool:  true,
 		supportsDuplicateToolID: true,
-		supportsRefusal:         true,
+		refusalMode:             refusalContentFilterError,
 		supportsContentFilter:   true,
 	},
 	{
@@ -92,7 +100,7 @@ var conformanceProviders = []providerEntry{
 		invalidToolArgs:         invalidToolArgsRecover,
 		supportsStopLengthTool:  true,
 		supportsDuplicateToolID: true,
-		supportsRefusal:         true,
+		refusalMode:             refusalContentFilterError,
 		supportsContentFilter:   true,
 	},
 	{
@@ -114,7 +122,7 @@ var conformanceProviders = []providerEntry{
 		invalidToolArgs:         invalidToolArgsRecover,
 		supportsStopLengthTool:  true,
 		supportsDuplicateToolID: true,
-		supportsRefusal:         true,
+		refusalMode:             refusalContentFilterError,
 		supportsContentFilter:   true,
 	},
 	{
@@ -143,7 +151,7 @@ var conformanceProviders = []providerEntry{
 		invalidToolArgs:         invalidToolArgsStreamOnly501,
 		supportsStopLengthTool:  true,
 		supportsDuplicateToolID: true,
-		supportsRefusal:         true,
+		refusalMode:             refusalFinishContentFilter,
 	},
 	{
 		name:               "gemini",
@@ -269,8 +277,10 @@ func TestConformance(t *testing.T) {
 
 			t.Run("early_break", func(t *testing.T) {
 				id := t.Name()
-				tracker := &closeTrackingTransport{}
+				baseTr := &http.Transport{Proxy: nil}
+				tracker := &closeTrackingTransport{base: baseTr}
 				client := &http.Client{Transport: tracker}
+				defer baseTr.CloseIdleConnections()
 				m := p.model(baseURL, client, testIDHook(id, nil))
 
 				runtime.GC()
@@ -305,10 +315,16 @@ func TestConformance(t *testing.T) {
 				if !interrupted {
 					t.Logf("note: journal did not mark interrupted=true (fast response completion); entries=%d", len(entries))
 				}
-				runtime.GC()
-				time.Sleep(30 * time.Millisecond)
+
+				baseTr.CloseIdleConnections()
+				deadline := time.Now().Add(1 * time.Second)
 				after := runtime.NumGoroutine()
-				if after > before+4 {
+				for after > before+2 && time.Now().Before(deadline) {
+					runtime.GC()
+					time.Sleep(25 * time.Millisecond)
+					after = runtime.NumGoroutine()
+				}
+				if after > before+2 {
 					t.Errorf("possible goroutine leak after early break: before=%d after=%d", before, after)
 				}
 			})
@@ -427,7 +443,12 @@ func TestConformance(t *testing.T) {
 				}
 
 				if p.strictThinkingRoundTrip {
-					// Assert journal saw strict mode header, anthropic-version, and step 2 tool result.
+					// Assert journal saw strict mode header on both steps, anthropic-version, and step 2 tool result.
+					for i, e := range entries {
+						if e.Headers["x-aimock-strict"] != "true" {
+							t.Errorf("journal step %d x-aimock-strict = %q, want %q", i, e.Headers["x-aimock-strict"], "true")
+						}
+					}
 					if entries[1].Headers["anthropic-version"] == "" {
 						t.Errorf("journal step 2 missing anthropic-version header")
 					}
@@ -535,19 +556,29 @@ func TestConformance(t *testing.T) {
 						aisdk.WithPrompt("cut stream"),
 						aisdk.WithMaxRetries(0),
 					)
+					var gotErr error
 					if err != nil {
-						return // failing immediately at stream start is valid on disconnect
-					}
-					defer st.Close()
-					var streamErr error
-					for _, sErr := range st.TextStream() {
-						if sErr != nil {
-							streamErr = sErr
-							break
+						gotErr = err
+					} else {
+						defer st.Close()
+						for _, sErr := range st.TextStream() {
+							if sErr != nil {
+								gotErr = sErr
+								break
+							}
 						}
 					}
-					if streamErr == nil {
-						t.Errorf("chaos disconnect was NOT reported as an error")
+					if gotErr == nil {
+						t.Fatalf("chaos disconnect was NOT reported as an error")
+					}
+					assertNot4xxAPIError(t, "chaos_disconnect", gotErr)
+					entries := fetchJournal(t, baseURL, id)
+					if len(entries) == 0 {
+						t.Fatalf("expected journal entry for chaos_disconnect, got 0")
+					}
+					if entries[0].Response.ChaosAction != "disconnect" && !entries[0].Response.Interrupted {
+						t.Errorf("journal did not record disconnect chaos: status=%d chaos=%q interrupted=%v",
+							entries[0].Response.Status, entries[0].Response.ChaosAction, entries[0].Response.Interrupted)
 					}
 				})
 
@@ -558,20 +589,33 @@ func TestConformance(t *testing.T) {
 						aisdk.WithPrompt("cut midway"),
 						aisdk.WithMaxRetries(0),
 					)
+					var gotErr error
 					if err != nil {
-						return
-					}
-					defer st.Close()
-					var streamErr error
-					for _, sErr := range st.TextStream() {
-						if sErr != nil {
-							streamErr = sErr
-							break
+						gotErr = err
+					} else {
+						defer st.Close()
+						for _, sErr := range st.TextStream() {
+							if sErr != nil {
+								gotErr = sErr
+								break
+							}
+						}
+						if gotErr == nil {
+							res, rErr := st.Result()
+							if rErr == nil {
+								t.Fatalf("truncated stream accepted as success: text=%q finish=%s", res.Text, res.FinishReason)
+							}
+							gotErr = rErr
 						}
 					}
-					res, rErr := st.Result()
-					if streamErr == nil && rErr == nil {
-						t.Errorf("truncated stream accepted as success: text=%q finish=%s", res.Text, res.FinishReason)
+					assertNot4xxAPIError(t, "truncated_midway", gotErr)
+					entries := fetchJournal(t, baseURL, id)
+					if len(entries) == 0 {
+						t.Fatalf("expected journal entry for truncated_midway, got 0")
+					}
+					if entries[0].Response.Status != http.StatusOK || !entries[0].Response.Interrupted {
+						t.Errorf("journal did not record interrupted 200 stream for truncated_midway: status=%d source=%q interrupted=%v reason=%q",
+							entries[0].Response.Status, entries[0].Response.Source, entries[0].Response.Interrupted, entries[0].Response.InterruptReason)
 					}
 				})
 			})
@@ -584,7 +628,16 @@ func TestConformance(t *testing.T) {
 					aisdk.WithMaxRetries(0),
 				)
 				if err == nil {
-					t.Errorf("malformed JSON accepted as success: text=%q finish=%s", res.Text, res.FinishReason)
+					t.Fatalf("malformed JSON accepted as success: text=%q finish=%s", res.Text, res.FinishReason)
+				}
+				assertNot4xxAPIError(t, "malformed_json", err)
+				entries := fetchJournal(t, baseURL, id)
+				if len(entries) == 0 {
+					t.Fatalf("expected journal entry for malformed_json, got 0")
+				}
+				if entries[0].Response.ChaosAction != "malformed" {
+					t.Errorf("journal chaosAction = %q, want %q (status=%d)",
+						entries[0].Response.ChaosAction, "malformed", entries[0].Response.Status)
 				}
 			})
 
@@ -754,7 +807,7 @@ func TestConformance(t *testing.T) {
 					}
 				})
 
-				if p.supportsRefusal {
+				if p.refusalMode != refusalUnsupported {
 					t.Run("refusal", func(t *testing.T) {
 						id := t.Name()
 						m := p.model(baseURL, nil, testIDHook(id, nil))
@@ -762,14 +815,27 @@ func TestConformance(t *testing.T) {
 							aisdk.WithPrompt("refusal reply"),
 							aisdk.WithMaxRetries(0),
 						)
-						if err != nil {
+						switch p.refusalMode {
+						case refusalContentFilterError:
 							var cf *spec.ContentFilterError
-							if !errors.As(err, &cf) {
-								t.Fatalf("unexpected refusal error type %T: %v", err, err)
+							if !errors.As(err, &cf) || !errors.Is(err, spec.ErrContentFilter) {
+								t.Fatalf("refusal: want *spec.ContentFilterError, got res=%v err=%T (%v)", res, err, err)
 							}
-							return
+							if !strings.Contains(cf.Error(), "I cannot comply with that request.") {
+								t.Errorf("refusal message = %q, want refusal text", cf.Error())
+							}
+						case refusalFinishContentFilter:
+							if err != nil {
+								t.Fatalf("anthropic refusal returned unexpected error: %v", err)
+							}
+							if res.FinishReason != spec.FinishReasonContentFilter || res.RawFinishReason != "refusal" {
+								t.Errorf("anthropic refusal finish=%q raw=%q, want content-filter/refusal", res.FinishReason, res.RawFinishReason)
+							}
 						}
-						t.Logf("refusal finish=%s raw=%q text=%q", res.FinishReason, res.RawFinishReason, res.Text)
+						entries := fetchJournal(t, baseURL, id)
+						if len(entries) != 1 || entries[0].Response.Misbehavior == nil || !entries[0].Response.Misbehavior.Applied || entries[0].Response.Misbehavior.Fault != "refusal" {
+							t.Errorf("journal did not record applied refusal misbehavior: %+v", entries)
+						}
 					})
 				}
 
@@ -1010,16 +1076,34 @@ func TestRawPassthroughEdgeCases(t *testing.T) {
 	})
 }
 
+func assertNot4xxAPIError(t *testing.T, label string, err error) {
+	t.Helper()
+	var apiErr *spec.APIError
+	if errors.As(err, &apiErr) && apiErr.StatusCode >= 400 && apiErr.StatusCode < 500 {
+		t.Fatalf("%s failed with unexpected HTTP %d APIError (possible route/fixture miss): %v", label, apiErr.StatusCode, err)
+	}
+}
+
 // TestAimockRecordModeForwardsKeyAndNeverPersists verifies aimock's --record
 // mode and collectRecordedFixtures end-to-end against a local upstream HTTP
 // server across all 4 recorded protocols (Anthropic, OpenAI Chat, OpenAI
-// Responses, Gemini): the caller's API key is forwarded upstream, aimock
-// persists fixtures under its actual directory layout (<fixtures>/recorded/<slug>/),
-// and collected output never contains the API key, cookies, or traceable IDs.
+// Responses, Gemini). The upstream stub returns tool calls, reasoning
+// signatures, and redacted thinking payloads so the test proves both that
+// aimock persisted them (the test would fail if sanitization were skipped) and
+// that collectRecordedFixtures structurally redacts every sensitive value.
 func TestAimockRecordModeForwardsKeyAndNeverPersists(t *testing.T) {
 	requireAimock(t)
 
-	const sentinelKey = "sk-test-record-forward-sentinel-987654321"
+	const (
+		sentinelKey       = "sk-test-record-forward-sentinel-987654321"
+		rawAnthropicTool  = "toolu_01RealUpstreamToolCall999"
+		rawOpenAIChatTool = "call_RealUpstreamOpenAI999"
+		rawResponsesCall  = "call_RealUpstreamResp999"
+		rawResponsesItem  = "fc_RealUpstreamResp999"
+		rawThinkingSig    = "real-upstream-signature-xyz123456"
+		rawRedactedBlob   = "cmVhbC11cHN0cmVhbS1yZWRhY3RlZC1kYXRh"
+	)
+
 	var sawBearer, sawAnthropicKey, sawGeminiKey atomic.Bool
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") == "Bearer "+sentinelKey {
@@ -1035,13 +1119,16 @@ func TestAimockRecordModeForwardsKeyAndNeverPersists(t *testing.T) {
 		w.Header().Set("Set-Cookie", "session=secret-cookie-value")
 		switch {
 		case strings.Contains(r.URL.Path, "/messages"):
-			_, _ = fmt.Fprint(w, `{"id":"msg_01XFDUDYJgAACzvnptvVoYEL","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"text","text":"PONG"}],"stop_reason":"end_turn","usage":{"input_tokens":5,"output_tokens":2}}`)
+			_, _ = fmt.Fprintf(w, `{"id":"msg_01XFDUDYJgAACzvnptvVoYEL","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"redacted_thinking","data":%q},{"type":"thinking","thinking":"Checking Paris weather.","signature":%q},{"type":"tool_use","id":%q,"name":"get_weather","input":{"city":"Paris"}}],"stop_reason":"tool_use","usage":{"input_tokens":5,"output_tokens":2}}`,
+				rawRedactedBlob, rawThinkingSig, rawAnthropicTool)
 		case strings.Contains(r.URL.Path, "/responses"):
-			_, _ = fmt.Fprint(w, `{"id":"resp_68a1b2c3d4e5f67890","object":"response","created_at":1796561571,"status":"completed","model":"gpt-5.6-luna","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"PONG"}]}],"usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7}}`)
+			_, _ = fmt.Fprintf(w, `{"id":"resp_68a1b2c3d4e5f67890","object":"response","created_at":1796561571,"status":"completed","model":"gpt-5.6-luna","output":[{"type":"function_call","id":%q,"call_id":%q,"name":"get_weather","arguments":"{\"city\":\"Paris\"}"}],"usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7}}`,
+				rawResponsesItem, rawResponsesCall)
 		case strings.Contains(r.URL.Path, "/v1beta/models/"):
 			_, _ = fmt.Fprint(w, `{"responseId":"pVQWa-S_EZnYodAP6fXmoA4","candidates":[{"content":{"role":"model","parts":[{"text":"PONG"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2,"totalTokenCount":7}}`)
 		default:
-			_, _ = fmt.Fprint(w, `{"id":"chatcmpl-9AbCdEfGhIjKlMnO","object":"chat.completion","created":1796561571,"model":"glm-5.3","choices":[{"index":0,"message":{"role":"assistant","content":"PONG"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`)
+			_, _ = fmt.Fprintf(w, `{"id":"chatcmpl-9AbCdEfGhIjKlMnO","object":"chat.completion","created":1796561571,"model":"glm-5.3","choices":[{"index":0,"message":{"role":"assistant","content":null,"reasoning_content":"Checking Paris weather.","tool_calls":[{"id":%q,"type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"Paris\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`,
+				rawOpenAIChatTool)
 		}
 	}))
 	defer upstream.Close()
@@ -1063,6 +1150,10 @@ func TestAimockRecordModeForwardsKeyAndNeverPersists(t *testing.T) {
 	}
 	defer proc.stop()
 
+	weatherTool := aisdk.NewTool("get_weather", "Get weather for a city.", func(_ context.Context, in weatherIn) (weatherOut, error) {
+		return weatherOut{Forecast: "sunny in " + in.City}, nil
+	})
+
 	// Exercise all 4 protocols using the exact same X-Test-Id snapshot slugs as record_live_test.go.
 	if res, err := aisdk.GenerateText(testCtx(t),
 		anthropic.New(
@@ -1070,9 +1161,11 @@ func TestAimockRecordModeForwardsKeyAndNeverPersists(t *testing.T) {
 			anthropic.WithAPIKey(sentinelKey),
 			anthropic.WithRequestHook(testIDHook("recorded-anthropic", nil)),
 		).Chat("claude-haiku-5-5"),
-		aisdk.WithPrompt("recorded:anthropic-ping"),
+		aisdk.WithPrompt("recorded:anthropic-tool-thinking"),
+		aisdk.WithTools(weatherTool),
+		aisdk.WithMaxSteps(1),
 		aisdk.WithMaxRetries(0),
-	); err != nil || res.Text != "PONG" {
+	); err != nil || len(res.ToolCalls) != 1 {
 		t.Fatalf("anthropic record failed: res=%v err=%v", res, err)
 	}
 
@@ -1082,9 +1175,11 @@ func TestAimockRecordModeForwardsKeyAndNeverPersists(t *testing.T) {
 			openaicompat.WithAPIKey(sentinelKey),
 			openaicompat.WithRequestHook(testIDHook("recorded-openai-chat", nil)),
 		).Chat("glm-5.3"),
-		aisdk.WithPrompt("recorded:chat-ping"),
+		aisdk.WithPrompt("recorded:chat-tool"),
+		aisdk.WithTools(weatherTool),
+		aisdk.WithMaxSteps(1),
 		aisdk.WithMaxRetries(0),
-	); err != nil || res.Text != "PONG" {
+	); err != nil || len(res.ToolCalls) != 1 {
 		t.Fatalf("openai-chat record failed: res=%v err=%v", res, err)
 	}
 
@@ -1094,9 +1189,11 @@ func TestAimockRecordModeForwardsKeyAndNeverPersists(t *testing.T) {
 			openai.WithAPIKey(sentinelKey),
 			openai.WithRequestHook(testIDHook("recorded-openai-responses", nil)),
 		).Responses("gpt-5.6-luna"),
-		aisdk.WithPrompt("recorded:responses-ping"),
+		aisdk.WithPrompt("recorded:responses-tool"),
+		aisdk.WithTools(weatherTool),
+		aisdk.WithMaxSteps(1),
 		aisdk.WithMaxRetries(0),
-	); err != nil || res.Text != "PONG" {
+	); err != nil || len(res.ToolCalls) != 1 {
 		t.Fatalf("openai-responses record failed: res=%v err=%v", res, err)
 	}
 
@@ -1115,6 +1212,31 @@ func TestAimockRecordModeForwardsKeyAndNeverPersists(t *testing.T) {
 	if !sawBearer.Load() || !sawAnthropicKey.Load() || !sawGeminiKey.Load() {
 		t.Fatalf("upstream auth forwarding incomplete: bearer=%v anthropic=%v gemini=%v",
 			sawBearer.Load(), sawAnthropicKey.Load(), sawGeminiKey.Load())
+	}
+
+	// Prove aimock's raw recordings actually persisted sensitive tool-call IDs,
+	// reasoningSignature, and redactedThinking before sanitization (so skipping
+	// the sanitizer would cause the post-sanitization check below to fail).
+	var rawCombined strings.Builder
+	_ = filepath.WalkDir(recordDir, func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".json") {
+			if b, rErr := os.ReadFile(path); rErr == nil {
+				rawCombined.Write(b)
+			}
+		}
+		return nil
+	})
+	rawAll := rawCombined.String()
+	for _, persisted := range []string{
+		rawAnthropicTool,
+		rawThinkingSig,
+		rawRedactedBlob,
+		rawOpenAIChatTool,
+		rawResponsesCall,
+	} {
+		if !strings.Contains(rawAll, persisted) {
+			t.Fatalf("precondition failed: raw aimock output did not persist %q (sanitizer test would be vacuous); raw=%s", persisted, rawAll)
+		}
 	}
 
 	outDir := t.TempDir()
@@ -1142,10 +1264,16 @@ func TestAimockRecordModeForwardsKeyAndNeverPersists(t *testing.T) {
 			"msg_01XFDUDYJgAACzvnptvVoYEL",
 			"resp_68a1b2c3d4e5f67890",
 			"chatcmpl-9AbCdEfGhIjKlMnO",
+			rawAnthropicTool,
+			rawOpenAIChatTool,
+			rawResponsesCall,
+			rawResponsesItem,
+			rawThinkingSig,
+			rawRedactedBlob,
 			"1796561571",
 		} {
 			if strings.Contains(strings.ToLower(s), strings.ToLower(forbidden)) {
-				t.Errorf("collected %s leaked %q", sSpec.FileName, forbidden)
+				t.Errorf("collected %s leaked %q:\n%s", sSpec.FileName, forbidden, s)
 			}
 		}
 	}
