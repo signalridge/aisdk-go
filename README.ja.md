@@ -31,7 +31,7 @@ aisdk-go を使うと、Go のバックエンドから OpenAI、Anthropic、Gemi
 - **設定は明示的。** ライブラリのコードは `os.Getenv` を呼ばず（AST テストで強制）、`http.DefaultClient` にも触れません。既定の HTTP クライアントはプロキシ環境変数を読まず、クロスオリジンのリダイレクトを拒否し、ホップをまたぐ際に認証ヘッダーを取り除きます。`WithRequestHook` で、リダイレクトを含む各リクエスト URL にエグレスポリシーを適用できます。検査するのは URL であり解決後の IP ではないため、プライベート帯域を遮断したい場合はカスタム dialer と併用してください。
 - **ストリームの失敗を隠さない。** プロバイダーの終端マーカーなしで終わったストリームは、黙って途中結果を返さずエラーになります。`range` ループを抜けるか context をキャンセルすると HTTP ボディを閉じます。
 - **ツールと構造化出力。** 型付きツール（`NewTool[In, Out]`）は上限付きのマルチステップループで実行されます。`GenerateObject[T]` と `StreamObject[T]` はネイティブ JSON Schema、ツール呼び出し、プロンプトのみの JSON の順に試し、スキーマで検証し、壊れた JSON や途中の JSON にはベストエフォートで修復をかけます。
-- **UI Message Stream v1。** `PipeUIMessageStreamToResponse` は AI SDK 5/6 の `useChat` が使う SSE プロトコルを出力し、既定でアップストリームのエラー文をブラウザに見せません。
+- **UI Message Stream v1。** `PipeUIMessageStreamToResponse` は AI SDK 5/6 の `useChat` が使う SSE プロトコルを出力し、既定でアップストリームのエラー文をブラウザに見せません。`WithUIOnFinish` は再構築した assistant の `UIMessage` を永続化用に渡します。
 - **プロバイダー。** OpenAI（Chat、Responses、Embeddings）、Anthropic、Gemini、Ollama、10 個の OpenAI 互換プリセット（OpenRouter、vLLM、LM Studio、llama.cpp、DeepSeek、DashScope、Moonshot、Zhipu、SiliconFlow、OpenCode Go）、および Cohere、Jina、Voyage、汎用 `/v1/rerank` サーバーに対応します。詳細は [docs/providers.md](docs/providers.md) を参照してください。
 - **テストしやすい。** `aisdktest` パッケージがモックモデルと再現可能なストリームを提供し、リポジトリには録画済みの VCR カセットと aimock 適合テストも含まれます。
 
@@ -119,7 +119,7 @@ API キー不要のオフラインモードを含む完全なプログラムは 
 
 ## ステータス
 
-未リリースで 1.0 より前です。git タグはなく、API は変わる可能性があり、リポジトリは非公開で、メンテナーは 1 人です。既知の不足点: 長い `Retry-After` を尊重せず、単純な接続リセットも再試行しません。成功した非ストリーミング応答ボディにサイズ上限がありません。JSON 修復は、文字列の中に Markdown のコードフェンスを含む出力を壊すことがあります。CI は書式チェック、6 つの OS/アーキテクチャでの `go vet`、race 検出付きテスト、aimock スイート、UI ストリーム検証を実行します。モジュールが公開されタグが付くまで、リリースや pkg.go.dev のバッジは掲載しません。
+未リリースで 1.0 より前です。git タグはなく、API は変わる可能性があり、リポジトリは非公開で、メンテナーは 1 人です。CI は書式チェック、6 つの OS/アーキテクチャでの `go vet`、race 検出付きテスト、aimock スイート、UI ストリーム検証を実行します。モジュールが公開されタグが付くまで、リリースや pkg.go.dev のバッジは掲載しません。
 
 ## ドキュメント
 

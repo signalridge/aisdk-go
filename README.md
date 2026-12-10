@@ -31,7 +31,7 @@ aisdk-go lets a Go backend call OpenAI, Anthropic, Gemini, Ollama and OpenAI-com
 - **Explicit configuration.** Library code never calls `os.Getenv` (an AST test enforces it) and never touches `http.DefaultClient`. The default HTTP client does not read proxy variables, refuses cross-origin redirects, and strips credential headers across hops. `WithRequestHook` lets you apply an egress policy to every request URL, redirects included. It checks URLs, not resolved IP addresses, so pair it with a custom dialer if you need to block private ranges.
 - **Streams that fail loudly.** A stream that ends without its provider's terminal marker returns an error instead of a silent partial result. Breaking out of a `range` loop or cancelling the context closes the HTTP body.
 - **Tools and structured output.** Typed tools (`NewTool[In, Out]`) run in a bounded multi-step loop. `GenerateObject[T]` and `StreamObject[T]` try native JSON Schema, then a tool call, then prompt-only JSON, validate against the schema, and apply best-effort repair to malformed or partial JSON.
-- **UI Message Stream v1.** `PipeUIMessageStreamToResponse` writes the SSE protocol used by AI SDK 5/6 `useChat`, and masks upstream error text from the browser by default.
+- **UI Message Stream v1.** `PipeUIMessageStreamToResponse` writes the SSE protocol used by AI SDK 5/6 `useChat`, and masks upstream error text from the browser by default. `WithUIOnFinish` hands you the finished assistant `UIMessage` for persistence.
 - **Providers.** OpenAI (Chat, Responses, Embeddings), Anthropic, Gemini, Ollama, ten OpenAI-compatible presets (OpenRouter, vLLM, LM Studio, llama.cpp, DeepSeek, DashScope, Moonshot, Zhipu, SiliconFlow, OpenCode Go) and Cohere, Jina, Voyage and generic `/v1/rerank` servers. See [docs/providers.md](docs/providers.md).
 - **Testable.** The `aisdktest` package provides mock models and deterministic streams, and the repository ships recorded (VCR) cassettes plus an aimock conformance suite.
 
@@ -119,7 +119,7 @@ Complete programs, including an offline mode that needs no API key, are in [`exa
 
 ## Status
 
-Pre-1.0 and unreleased: there are no git tags, the API can still change, and the repository is private. It has a single maintainer. Known gaps: retries do not yet honour a long `Retry-After` or retry plain connection resets, successful non-streaming response bodies have no size cap, and JSON repair can mangle output that contains a Markdown code fence inside a string value. CI runs formatting, `go vet` on six OS and architecture targets, race-enabled tests, the aimock suite and the UI-stream validator. Badges for releases and pkg.go.dev are left out until the module is public and tagged.
+Pre-1.0 and unreleased: there are no git tags, the API can still change, and the repository is private. It has a single maintainer. CI runs formatting, `go vet` on six OS and architecture targets, race-enabled tests, the aimock suite and the UI-stream validator. Badges for releases and pkg.go.dev are left out until the module is public and tagged.
 
 ## Documentation
 

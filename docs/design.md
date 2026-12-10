@@ -1229,6 +1229,20 @@ func (w *UIMessageStreamWriter) WriteDone() error
 - Supported `UIMessagePart` types: `text`, `reasoning`, `file` (`url` / `data:` URI decoded into bytes + `mediaType` + `filename`), `source-url`, `source-document`, `step-start`, `dynamic-tool` and `tool-<name>` (with `toolCallId`, `state`: `input-available` / `output-available` / `output-error`, `input`, `output`, `errorText`), and `data-*` (ignored when converting to model messages).
 - `ConvertToModelMessages(uiMessages []UIMessage) ([]spec.Message, error)` converts client `UIMessage` history (splitting assistant tool invocations + tool outputs into properly ordered `RoleAssistant` + `RoleTool` messages, decoding `data:` URLs on file parts, and handling `step-start` boundaries).
 
+
+### 10.4 Persisting the streamed assistant message
+
+`UIMessageAccumulator` (`ui_accumulator.go`) rebuilds a `UIMessage` from `UIMessageChunk` values: `NewUIMessageAccumulator(initial *UIMessage)`, `Push(chunk)`, `Message()`, `FinishReason()`, `Aborted()`, `ErrorText()`. Text and reasoning parts go `streaming` -> `done`; tool parts go `input-streaming` -> `input-available` -> `output-available` / `output-error`; `data-*` parts with the same type and ID are replaced; transient data is skipped.
+
+`WriteUIMessageStream` / `PipeUIMessageStreamToResponse` accept two options:
+
+- `WithUIOriginalMessages(msgs)`: the chat history being answered. If it ends with an assistant message the response continues it (same ID); the slice is never mutated.
+- `WithUIOnFinish(func(UIFinishEvent))`: called exactly once with `ResponseMessage`, `Messages` (history plus response), `FinishReason`, `IsAborted` and `Err` (the unmasked stream error; the browser still gets only the masked text). When the consumer stops early (a write fails, for example because the client disconnected) the model stream is stopped and the event reports `IsAborted` with the partial message.
+
+### 10.5 Response size cap
+
+Successful non-stream response bodies are capped at 64 MiB by default; a larger body fails with `InvalidResponseError`. Raise or lower it per provider with `WithMaxResponseBytes(n int64)` (openai, openaicompat, anthropic, gemini, ollama).
+
 ---
 
 ## 11. Go API Design Choices

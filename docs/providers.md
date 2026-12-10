@@ -98,6 +98,10 @@ case openaicompat.OpenCodeGoProtocolGenerateContent:
 ```
 
 
+## Provider options for limits
+
+`WithMaxStreamLineBytes(n)` caps one SSE/NDJSON line (default 8 MiB). `WithMaxResponseBytes(n)` caps a successful non-stream response body (default 64 MiB; larger bodies fail with `InvalidResponseError`). Both exist on the openai, openaicompat, anthropic, gemini and ollama providers.
+
 ## UI Message Stream v1 protocol
 
 `aisdk-go` emits the Vercel AI SDK UI Message Stream v1 server protocol (`x-vercel-ai-ui-message-stream: v1`). Output is checked by an offline schema validator, [`testdata/conformance/verify_uistream.mjs`](../testdata/conformance/verify_uistream.mjs):
@@ -105,3 +109,5 @@ case openaicompat.OpenCodeGoProtocolGenerateContent:
 - **Response headers:** `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `Connection: keep-alive`, `x-vercel-ai-ui-message-stream: v1`, `x-accel-buffering: no`.
 - **Streamed chunk types:** `start`, `start-step`, `text-start` / `text-delta` / `text-end`, `reasoning-start` / `reasoning-delta` / `reasoning-end`, `tool-input-start` / `tool-input-delta` / `tool-input-available` / `tool-input-error`, `tool-output-available` / `tool-output-error`, `source-url` / `source-document`, `file`, `data-*`, `message-metadata`, `finish-step`, `finish`, `abort`, `error`, and terminal `data: [DONE]`.
 - **Safe error masking:** internal provider/transport errors are masked to `DefaultUIStreamErrorMessage` (`"An error occurred."`) unless customized via `WithUIOnError`, preventing accidental leakage of upstream error bodies to browser clients.
+
+To persist the finished assistant message, pass `WithUIOriginalMessages(history)` and `WithUIOnFinish(fn)` to `PipeUIMessageStreamToResponse`; `fn` receives the rebuilt `UIMessage` (built by `UIMessageAccumulator`) once the stream ends, including on error or client disconnect (`IsAborted`). See [design.md](design.md) section 10.4.

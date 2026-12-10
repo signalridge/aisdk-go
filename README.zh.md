@@ -31,7 +31,7 @@ aisdk-go 让 Go 后端通过同一组函数（`GenerateText`、`StreamText`、`G
 - **配置显式。** 库代码从不调用 `os.Getenv`（由 AST 测试保证），也不碰 `http.DefaultClient`。默认 HTTP 客户端不读取代理环境变量，默认拒绝跨源重定向，并在跳转时去掉凭据头。`WithRequestHook` 可对每个请求 URL（含重定向）施加出站策略。它检查的是 URL 而不是解析后的 IP，需要拦截内网地址时请搭配自定义 dialer。
 - **流出错就报错。** 流在 provider 的结束标记之前中断，会返回错误而不是悄悄交出半截结果。跳出 `range` 循环或取消 context 会立即关闭 HTTP body。
 - **工具与结构化输出。** 带类型的工具（`NewTool[In, Out]`）在有上限的多步循环中执行。`GenerateObject[T]` 和 `StreamObject[T]` 依次尝试原生 JSON Schema、工具调用、纯提示 JSON，按 schema 校验，并对残缺或不完整的 JSON 做尽力修复。
-- **UI Message Stream v1。** `PipeUIMessageStreamToResponse` 输出 AI SDK 5/6 `useChat` 使用的 SSE 协议，默认不向浏览器暴露上游错误文本。
+- **UI Message Stream v1。** `PipeUIMessageStreamToResponse` 输出 AI SDK 5/6 `useChat` 使用的 SSE 协议，默认不向浏览器暴露上游错误文本。`WithUIOnFinish` 会把重建好的助手 `UIMessage` 交给你用于持久化。
 - **模型提供方。** OpenAI（Chat、Responses、Embeddings）、Anthropic、Gemini、Ollama、十个 OpenAI 兼容预设（OpenRouter、vLLM、LM Studio、llama.cpp、DeepSeek、DashScope、Moonshot、智谱、SiliconFlow、OpenCode Go），以及 Cohere、Jina、Voyage 和通用 `/v1/rerank` 服务。详见 [docs/providers.md](docs/providers.md)。
 - **便于测试。** `aisdktest` 包提供 mock 模型和可复现的流；仓库另带录制的 VCR cassette 和 aimock 一致性测试。
 
@@ -119,7 +119,7 @@ http.HandleFunc("/api/chat", func(w http.ResponseWriter, r *http.Request) {
 
 ## 状态
 
-尚未发布、1.0 之前：没有 git tag，API 仍可能变化，仓库为私有，目前只有一位维护者。已知不足：重试尚未遵循过长的 `Retry-After`，也不会重试普通的连接重置；成功的非流式响应体没有大小上限；JSON 修复遇到字符串里含 Markdown 代码围栏的输出可能把内容改坏。CI 运行格式检查、六个系统/架构目标的 `go vet`、带 race 检测的测试、aimock 套件和 UI 流校验器。在模块公开并打 tag 之前，这里不放发布版本和 pkg.go.dev 徽章。
+尚未发布、1.0 之前：没有 git tag，API 仍可能变化，仓库为私有，目前只有一位维护者。CI 运行格式检查、六个系统/架构目标的 `go vet`、带 race 检测的测试、aimock 套件和 UI 流校验器。在模块公开并打 tag 之前，这里不放发布版本和 pkg.go.dev 徽章。
 
 ## 文档
 
