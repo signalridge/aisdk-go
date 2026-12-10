@@ -463,41 +463,37 @@ func TestRetryPolicyBehavior(t *testing.T) {
 		t.Fatalf("expected immediate AuthError after 1 attempt, got err=%v attempts=%d", err, authAttempts)
 	}
 
-	// Absurd Retry-After (> MaxRetryAfter) falls back to exponential backoff instead of clamping to MaxRetryAfter.
-	var fallbackDelays []time.Duration
+	// Retry-After above MaxRetryAfter means the server asked for a wait we will not honor:
+	// give up with the original error (which carries the Retry-After) instead of retrying early.
 	bigAttempts := 0
+	var bigDelays []time.Duration
 	bigRAModel := &mockLanguageModel{
 		provider: "openai",
 		modelID:  "gpt-4o",
 		genFn: func(_ context.Context, _ int, _ spec.CallOptions) (*spec.GenerateResult, error) {
 			bigAttempts++
-			if bigAttempts == 1 {
-				return nil, &spec.RateLimitError{
-					APIError:   &spec.APIError{Provider: "openai", StatusCode: 429, Retryable: true, Err: spec.ErrRateLimit},
-					RetryAfter: 3600 * time.Second,
-				}
+			return nil, &spec.RateLimitError{
+				APIError:   &spec.APIError{Provider: "openai", StatusCode: 429, Retryable: true, Err: spec.ErrRateLimit},
+				RetryAfter: 3600 * time.Second,
 			}
-			return &spec.GenerateResult{Content: spec.ContentParts{spec.Text("recovered")}, FinishReason: spec.FinishReasonStop}, nil
 		},
 	}
-	fallbackPolicy := aisdk.RetryPolicy{
+	giveUpPolicy := aisdk.RetryPolicy{
 		MaxRetries:      2,
 		InitialDelay:    1 * time.Millisecond,
 		MaxDelay:        10 * time.Millisecond,
 		Multiplier:      2.0,
-		Jitter:          false,
 		HonorRetryAfter: true,
 		MaxRetryAfter:   60 * time.Second,
-		OnRetry: func(ev aisdk.RetryEvent) {
-			fallbackDelays = append(fallbackDelays, ev.Delay)
-		},
+		OnRetry:         func(ev aisdk.RetryEvent) { bigDelays = append(bigDelays, ev.Delay) },
 	}
-	res2, err := aisdk.GenerateText(context.Background(), bigRAModel, aisdk.WithPrompt("hi"), aisdk.WithRetryPolicy(fallbackPolicy))
-	if err != nil || res2.Text != "recovered" {
-		t.Fatalf("expected fallback retry success, got res=%+v err=%v", res2, err)
+	_, err = aisdk.GenerateText(context.Background(), bigRAModel, aisdk.WithPrompt("hi"), aisdk.WithRetryPolicy(giveUpPolicy))
+	var rl *spec.RateLimitError
+	if !errors.As(err, &rl) || rl.RetryAfter != 3600*time.Second {
+		t.Fatalf("expected the rate-limit error carrying Retry-After, got %v", err)
 	}
-	if len(fallbackDelays) != 1 || fallbackDelays[0] != 1*time.Millisecond {
-		t.Fatalf("expected Retry-After > MaxRetryAfter to fall back to InitialDelay (1ms), got %v", fallbackDelays)
+	if bigAttempts != 1 || len(bigDelays) != 0 {
+		t.Fatalf("expected a single attempt and no retry, got attempts=%d delays=%v", bigAttempts, bigDelays)
 	}
 }
 

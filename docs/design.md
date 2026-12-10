@@ -911,7 +911,7 @@ type RetryPolicy struct {
     Multiplier      float64       // Default: 2.0
     Jitter          bool          // Default: true (full jitter in [0.5*d, 1.0*d] or [0, d] capped at MaxDelay)
     HonorRetryAfter bool          // Default: true
-    MaxRetryAfter   time.Duration // Default: 60s (ignore absurd Retry-After > MaxRetryAfter and fall back to exponential backoff; fail fast if delay exceeds ctx deadline)
+    MaxRetryAfter   time.Duration // Default: 60s (a Retry-After > MaxRetryAfter makes the call give up and return the error; fail fast if delay exceeds ctx deadline)
     ShouldRetry     func(err error) bool // Optional custom predicate overriding default retryability
     OnRetry         func(RetryEvent)     // Optional observer hook (Attempt, Err, Delay, Provider, ModelID)
 }
@@ -942,7 +942,7 @@ type RetryEvent struct {
   1. `retry-after-ms` header (milliseconds, used by OpenAI/Azure)
   2. `Retry-After` header: integer seconds (`"12"`) OR RFC1123/HTTP-date (`"Wed, 21 Oct 2026 07:28:00 GMT"`)
   3. Provider-specific reset headers (`x-ratelimit-reset-requests`, `anthropic-ratelimit-requests-reset`) as fallback
-  4. Honor `Retry-After` when `0 < delay <= MaxRetryAfter` (or `delay < expBackoff`), falling back to normal exponential backoff if the server sends an excessive value (e.g. `3600s`); if `time.Now().Add(delay)` exceeds `ctx.Deadline()`, return the error immediately rather than sleeping until deadline expiry.
+  4. Honor `Retry-After` when `delay <= MaxRetryAfter`; if the server sends a larger value (e.g. `3600s`) stop retrying and return the error (it carries the Retry-After); if `time.Now().Add(delay)` exceeds `ctx.Deadline()`, return the error immediately rather than sleeping until deadline expiry.
 - **Timer cancellation:** Backoff uses `time.NewTimer(delay)` in a `select` with `<-ctx.Done()`, always stopping/draining the timer to prevent leaks.
 - **Streaming retry boundary:** Retries apply to `DoStream` connection establishment (initial HTTP status/headers). Once the first `StreamPart` has been yielded to the caller, mid-stream network failures are NOT retried transparently (which would duplicate partial output); instead, the stream emits `StreamPartError` and closes cleanly.
 - **Placement:** Retries run inside the root `aisdk` calls (`GenerateText`, `StreamText`, `GenerateObject`, `StreamObject`, `Embed`, `EmbedMany`, `Rerank`) around each individual provider call (and per step in multi-step loops). Middleware attached via `WrapLanguageModel` therefore observes each individual attempt (ideal for logging/metrics), while outer wrappers can also be placed around retrying logic if desired.

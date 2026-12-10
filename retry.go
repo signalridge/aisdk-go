@@ -30,7 +30,7 @@ type RetryPolicy struct {
 	Multiplier      float64
 	Jitter          bool
 	HonorRetryAfter bool
-	MaxRetryAfter   time.Duration
+	MaxRetryAfter   time.Duration // a larger server Retry-After ends retrying and returns the error
 	ShouldRetry     func(err error) bool
 	OnRetry         func(RetryEvent)
 
@@ -114,30 +114,36 @@ func (p RetryPolicy) normalize() RetryPolicy {
 	return p
 }
 
-func (p RetryPolicy) computeDelay(attempt int, err error) time.Duration {
+// computeDelay returns how long to wait before the next attempt. giveUp is true
+// when the server asked for a wait longer than MaxRetryAfter: retrying sooner
+// would be rude and guaranteed to fail, so the caller must return the error.
+func (p RetryPolicy) computeDelay(attempt int, err error) (d time.Duration, giveUp bool) {
 	exp := float64(p.InitialDelay) * math.Pow(p.Multiplier, float64(attempt))
 	if exp > float64(p.MaxDelay) {
 		exp = float64(p.MaxDelay)
 	}
-	d := time.Duration(exp)
+	d = time.Duration(exp)
 	if p.Jitter && d > 0 {
 		// Equal jitter in [0.5*d, 1.0*d] avoids near-zero thundering herd while preserving spread.
 		factor := 0.5 + 0.5*p.rand()
 		d = time.Duration(float64(d) * factor)
 	}
 
-	// Honor server-supplied Retry-After / retry-after-ms headers on ANY retryable API error
-	// (including 0 delays) when within MaxRetryAfter (or shorter than the computed exponential
-	// backoff); otherwise fall back to exponential backoff.
+	// Honor server-supplied Retry-After / retry-after-ms headers on any retryable API error.
 	if p.HonorRetryAfter {
 		if ra, ok := extractRetryAfter(err, p.now()); ok {
-			if ra <= p.MaxRetryAfter || ra < d {
-				return ra
+			if ra > p.MaxRetryAfter {
+				return 0, true
 			}
+			if p.Jitter && ra > 0 {
+				// Never earlier than the server asked, spread up to +10%.
+				ra += time.Duration(float64(ra) * 0.1 * p.rand())
+			}
+			return ra, false
 		}
 	}
 
-	return d
+	return d, false
 }
 
 func extractRetryAfter(err error, now time.Time) (time.Duration, bool) {
@@ -186,7 +192,10 @@ func doWithRetry[T any](
 			return zero, err
 		}
 
-		delay := p.computeDelay(attempt, err)
+		delay, giveUp := p.computeDelay(attempt, err)
+		if giveUp {
+			return zero, err
+		}
 		if deadline, ok := ctx.Deadline(); ok {
 			if p.now().Add(delay).After(deadline) {
 				// Fail fast instead of sleeping past context deadline.
