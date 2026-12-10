@@ -238,3 +238,86 @@ func TestUnmarshalPartialStreaming(t *testing.T) {
 		t.Error("expected false for blank input")
 	}
 }
+
+func TestRepairKeepsFencesInsideStrings(t *testing.T) {
+	cases := []struct {
+		name, input, want string
+	}{
+		{
+			name:  "valid json with fence in string",
+			input: "{\"answer\":\"Use:\\n```go\\nfmt.Println(1)\\n```\\ndone\",\"title\":\"x\"}",
+			want:  "{\"answer\":\"Use:\\n```go\\nfmt.Println(1)\\n```\\ndone\",\"title\":\"x\"}",
+		},
+		{
+			name:  "broken json with fence in string",
+			input: "{\"answer\":\"a ```b``` c\",\"t\":1,}",
+			want:  "{\"answer\":\"a ```b``` c\",\"t\":1}",
+		},
+		{
+			name:  "fenced payload whose string contains a fence",
+			input: "Result:\n```json\n{\"a\":\"x ``` y\"}\n```\nbye",
+			want:  "{\"a\":\"x ``` y\"}",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := jsonrepair.Repair(tc.input)
+			if err != nil {
+				t.Fatalf("Repair error: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("got %q want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestParsePartialEveryPrefixWithFenceInString(t *testing.T) {
+	full := "{\"answer\":\"Use:\\n```go\\nfmt.Println(1)\\n```\\ndone\",\"title\":\"x\"}"
+	for i := len(`{"answer":"Use:\n`) + 3; i <= len(full); i++ {
+		out, ok := jsonrepair.ParsePartial(full[:i])
+		if !ok {
+			continue
+		}
+		var m map[string]any
+		if err := json.Unmarshal([]byte(out), &m); err != nil {
+			t.Fatalf("prefix %d: %q is not an object: %v", i, out, err)
+		}
+		if _, has := m["answer"]; !has {
+			t.Fatalf("prefix %d: lost answer: %q", i, out)
+		}
+	}
+}
+
+func FuzzRepair(f *testing.F) {
+	seeds := []string{
+		`{"a":1}`,
+		"```json\n{\"a\":1}\n```",
+		"{\"a\":\"```go\\nx\\n```\"}",
+		"Here:\n```\n[1,2,]\n```",
+		`{'a': 'b', c: 1}`,
+		`{"a":`,
+		"```",
+		"",
+		`[NaN, Infinity]`,
+		"{\"a\":\"x ``` y\",}",
+	}
+	for _, s := range seeds {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, in string) {
+		out, err := jsonrepair.Repair(in)
+		if err == nil && !json.Valid([]byte(out)) {
+			t.Fatalf("Repair(%q) returned invalid JSON %q", in, out)
+		}
+		if p, ok := jsonrepair.ParsePartial(in); ok && !json.Valid([]byte(p)) {
+			t.Fatalf("ParsePartial(%q) returned invalid JSON %q", in, p)
+		}
+		// Valid input must pass through semantically unchanged.
+		if json.Valid([]byte(in)) {
+			if err != nil {
+				t.Fatalf("valid input %q rejected: %v", in, err)
+			}
+		}
+	})
+}

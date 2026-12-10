@@ -350,6 +350,59 @@ func TestStreamObjectPartials(t *testing.T) {
 	}
 }
 
+func TestStreamObjectPartialsWithFenceInString(t *testing.T) {
+	type Ans struct {
+		Answer string `json:"answer"`
+		Title  string `json:"title"`
+	}
+	m := &mockLanguageModel{
+		provider: "openai",
+		modelID:  "gpt-4o",
+		caps:     spec.ModelCapabilities{NativeJSONSchema: true},
+		streamFn: func(_ context.Context, _ int, _ spec.CallOptions) (*spec.StreamResult, error) {
+			seq := func(yield func(spec.StreamPart, error) bool) {
+				deltas := []string{
+					"{\"answer\":\"Use:\\n```go\\nfmt.",
+					"Println(1)\\n```\\ndone\",",
+					"\"title\":\"x\"}",
+				}
+				for _, d := range deltas {
+					if !yield(spec.StreamPart{Type: spec.StreamPartTextDelta, ID: "t1", Delta: d}, nil) {
+						return
+					}
+				}
+				yield(spec.StreamPart{Type: spec.StreamPartFinish, FinishReason: spec.FinishReasonStop}, nil)
+			}
+			return spec.NewStreamResult(seq, spec.RequestMetadata{}, spec.ResponseMetadata{}, nil), nil
+		},
+	}
+	so, err := aisdk.StreamObject[Ans](context.Background(), m, aisdk.WithObjectPrompt("a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer so.Close()
+	var partials []*Ans
+	for p, err := range so.Partials() {
+		if err != nil {
+			t.Fatalf("partial error: %v", err)
+		}
+		partials = append(partials, p)
+	}
+	if len(partials) < 3 {
+		t.Fatalf("expected a partial per delta, got %d", len(partials))
+	}
+	if got := partials[0].Answer; got != "Use:\n```go\nfmt." {
+		t.Fatalf("first partial corrupted: %q", got)
+	}
+	final, err := so.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if final.Object.Title != "x" {
+		t.Fatalf("final: %+v", final.Object)
+	}
+}
+
 func TestRetryPolicyBehavior(t *testing.T) {
 	attempts := 0
 	var delays []time.Duration

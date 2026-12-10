@@ -12,9 +12,11 @@ var ErrNoJSON = errors.New("jsonrepair: no valid JSON found")
 
 // StripCodeFences extracts the content inside a markdown code fence (```json ... ```
 // or ``` ... ```), including an unclosed leading fence for streaming responses.
+// A "```" that sits inside a JSON string value is payload, not a fence, and is
+// never treated as one.
 func StripCodeFences(s string) string {
 	trimmed := strings.TrimSpace(s)
-	idx := strings.Index(trimmed, "```")
+	idx := fenceOutsideString(trimmed)
 	if idx < 0 {
 		return trimmed
 	}
@@ -28,10 +30,46 @@ func StripCodeFences(s string) string {
 	} else if isFenceLang(strings.TrimSpace(rest)) {
 		return ""
 	}
-	if end := strings.Index(rest, "```"); end >= 0 {
+	if end := fenceOutsideString(rest); end >= 0 {
 		rest = rest[:end]
 	}
 	return strings.TrimSpace(rest)
+}
+
+// fenceOutsideString returns the index of the first "```" in s that is not
+// inside a double-quoted JSON string, or -1. String tracking starts at the
+// first '{' or '[' so that quotes in leading prose do not confuse the scan.
+func fenceOutsideString(s string) int {
+	start := strings.IndexAny(s, "{[")
+	if start < 0 {
+		return strings.Index(s, "```")
+	}
+	if i := strings.Index(s[:start], "```"); i >= 0 {
+		return i
+	}
+	inStr, esc := false, false
+	for i := start; i < len(s); i++ {
+		c := s[i]
+		if inStr {
+			switch {
+			case esc:
+				esc = false
+			case c == '\\':
+				esc = true
+			case c == '"':
+				inStr = false
+			}
+			continue
+		}
+		if c == '"' {
+			inStr = true
+			continue
+		}
+		if c == '`' && strings.HasPrefix(s[i:], "```") {
+			return i
+		}
+	}
+	return -1
 }
 
 func isFenceLang(s string) bool {
