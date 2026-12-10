@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"net"
+	"syscall"
 	"time"
 
 	"github.com/signalridge/aisdk-go/internal/httpx"
@@ -80,6 +81,16 @@ func IsRetryableError(err error) bool {
 		return apiErr.Retryable
 	}
 	if errors.Is(err, io.ErrUnexpectedEOF) {
+		return true
+	}
+	// Transport failures before any response byte was read are safe to repeat:
+	// a stale keep-alive connection (io.EOF; Go does not replay POSTs), a reset
+	// peer, or a server that is still restarting (e.g. a local Ollama).
+	var pre *httpx.PreResponseError
+	if errors.As(err, &pre) &&
+		(errors.Is(err, io.EOF) ||
+			errors.Is(err, syscall.ECONNRESET) ||
+			errors.Is(err, syscall.ECONNREFUSED)) {
 		return true
 	}
 	var netErr net.Error

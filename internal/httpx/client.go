@@ -250,6 +250,17 @@ func (c *Client) URL(path string) string {
 	return c.baseURL + path
 }
 
+// PreResponseError marks a transport failure that happened before any response
+// byte was received (dial, TLS, stale keep-alive connection, reset while
+// waiting for headers). Nothing of the response was consumed, so callers may
+// safely retry the request. Error() and the unwrap chain are those of Err.
+type PreResponseError struct{ Err error }
+
+func (e *PreResponseError) Error() string { return e.Err.Error() }
+
+// Unwrap returns the underlying transport error.
+func (e *PreResponseError) Unwrap() error { return e.Err }
+
 // DoJSON sends a JSON request, reads the full response body, classifies HTTP errors,
 // and returns the raw response body, redacted headers, and serialized request body.
 func (c *Client) DoJSON(
@@ -312,7 +323,10 @@ func (c *Client) DoStream(
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, reqBody, err
+		if ctx.Err() != nil {
+			return nil, reqBody, err
+		}
+		return nil, reqBody, &PreResponseError{Err: err}
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
