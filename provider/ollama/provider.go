@@ -28,6 +28,7 @@ type config struct {
 	requestHook               httpx.RequestHook
 	allowCrossOriginRedirects bool
 	maxStreamLineBytes        int
+	maxResponseBytes          int64
 	keepAlive                 string
 }
 
@@ -52,6 +53,12 @@ func WithAllowCrossOriginRedirects(allow bool) Option {
 // (<= 0 uses the 8 MiB default).
 func WithMaxStreamLineBytes(n int) Option {
 	return func(c *config) { c.maxStreamLineBytes = n }
+}
+
+// WithMaxResponseBytes caps the size of a successful non-stream response body
+// (<= 0 uses the 64 MiB default); larger bodies fail with an InvalidResponseError.
+func WithMaxResponseBytes(n int64) Option {
+	return func(c *config) { c.maxResponseBytes = n }
 }
 func WithHeaders(headers map[string]string) Option {
 	return func(c *config) {
@@ -112,6 +119,7 @@ func New(opts ...Option) *Provider {
 			RequestHook:               cfg.requestHook,
 			AllowCrossOriginRedirects: cfg.allowCrossOriginRedirects,
 			MaxStreamLineBytes:        cfg.maxStreamLineBytes,
+			MaxResponseBytes:          cfg.maxResponseBytes,
 		}),
 	}
 }

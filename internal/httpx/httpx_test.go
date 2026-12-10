@@ -604,3 +604,31 @@ func TestStreamContentTypeValidationNonBlocking(t *testing.T) {
 		}
 	}
 }
+
+func TestDoJSONCapsSuccessfulBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(strings.Repeat("x", 100)))
+	}))
+	defer srv.Close()
+
+	small := httpx.NewClient(httpx.Config{BaseURL: srv.URL, MaxResponseBytes: 50})
+	_, _, _, err := small.DoJSON(context.Background(), "p", "m", http.MethodPost, srv.URL+"/x", map[string]any{})
+	var inv *spec.InvalidResponseError
+	if !errors.As(err, &inv) {
+		t.Fatalf("expected InvalidResponseError for oversized body, got %T: %v", err, err)
+	}
+
+	exact := httpx.NewClient(httpx.Config{BaseURL: srv.URL, MaxResponseBytes: 100})
+	body, _, _, err := exact.DoJSON(context.Background(), "p", "m", http.MethodPost, srv.URL+"/x", map[string]any{})
+	if err != nil || len(body) != 100 {
+		t.Fatalf("body at exactly the cap must succeed: len=%d err=%v", len(body), err)
+	}
+
+	def := httpx.NewClient(httpx.Config{BaseURL: srv.URL})
+	if _, _, _, err := def.DoJSON(context.Background(), "p", "m", http.MethodPost, srv.URL+"/x", map[string]any{}); err != nil {
+		t.Fatalf("default cap must allow small bodies: %v", err)
+	}
+	if httpx.DefaultMaxResponseBytes < 16<<20 {
+		t.Fatalf("default cap too small: %d", httpx.DefaultMaxResponseBytes)
+	}
+}

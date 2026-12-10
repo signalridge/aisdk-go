@@ -129,6 +129,9 @@ type Config struct {
 	RequestHook               RequestHook
 	AllowCrossOriginRedirects bool
 	MaxStreamLineBytes        int
+	// MaxResponseBytes caps a successful non-stream response body read by DoJSON
+	// (<= 0 uses DefaultMaxResponseBytes).
+	MaxResponseBytes int64
 }
 
 // Client wraps an injected or private *http.Client with JSON & streaming helpers.
@@ -139,6 +142,7 @@ type Client struct {
 	headers            map[string]string
 	requestHook        RequestHook
 	maxStreamLineBytes int
+	maxResponseBytes   int64
 }
 
 // NewClient constructs a Client. If cfg.HTTPClient is nil, a private default client is created.
@@ -199,6 +203,7 @@ func NewClient(cfg Config) *Client {
 		headers:            headers,
 		requestHook:        hook,
 		maxStreamLineBytes: cfg.MaxStreamLineBytes,
+		maxResponseBytes:   cfg.MaxResponseBytes,
 	}
 }
 
@@ -250,6 +255,10 @@ func (c *Client) URL(path string) string {
 	return c.baseURL + path
 }
 
+// DefaultMaxResponseBytes is the default cap on a successful non-stream response
+// body (64 MiB; embedding batches can be large).
+const DefaultMaxResponseBytes int64 = 64 << 20
+
 // PreResponseError marks a transport failure that happened before any response
 // byte was received (dial, TLS, stale keep-alive connection, reset while
 // waiting for headers). Nothing of the response was consumed, so callers may
@@ -275,9 +284,21 @@ func (c *Client) DoJSON(
 	}
 	defer resp.Body.Close()
 
-	body, readErr := io.ReadAll(resp.Body)
+	limit := c.maxResponseBytes
+	if limit <= 0 {
+		limit = DefaultMaxResponseBytes
+	}
+	body, readErr := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if readErr != nil {
 		return nil, RedactHeaders(resp.Header), reqRaw, fmt.Errorf("%s: read response body: %w", provider, readErr)
+	}
+	if int64(len(body)) > limit {
+		return nil, RedactHeaders(resp.Header), reqRaw, &spec.InvalidResponseError{
+			Provider:   provider,
+			ModelID:    modelID,
+			StatusCode: resp.StatusCode,
+			Message:    fmt.Sprintf("response body exceeds %d bytes (configure WithMaxResponseBytes to increase)", limit),
+		}
 	}
 	return body, RedactHeaders(resp.Header), reqRaw, nil
 }
