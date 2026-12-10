@@ -2,55 +2,51 @@
 
 <h1>aisdk-go</h1>
 
-<p><strong>純 Go 実装・外部依存ゼロの V4 モデル仕様および UI Message Stream v1 プロトコルライブラリ</strong></p>
+<p><strong>依存ゼロの Vercel AI SDK コア Go 移植。1 つの API で複数のモデルを扱い、UI Message Stream v1 サーバーも備えます。</strong></p>
 
 <p>
-  <a href="https://github.com/signalridge/aisdk-go/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/signalridge/aisdk-go/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI"></a>&nbsp;
-  <a href="https://github.com/signalridge/aisdk-go/releases"><img alt="Release" src="https://img.shields.io/github/v/release/signalridge/aisdk-go?style=for-the-badge&logo=github"></a>&nbsp;
-  <a href="https://pkg.go.dev/github.com/signalridge/aisdk-go"><img alt="Go Reference" src="https://img.shields.io/badge/Go-Reference-00ADD8?style=for-the-badge&logo=go&logoColor=white"></a>&nbsp;
-  <a href="LICENSE-MIT"><img alt="License" src="https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-blue?style=for-the-badge"></a>
+  <a href="#クイックスタート">クイックスタート</a> ·
+  <a href="docs/providers.md">プロバイダー</a> ·
+  <a href="docs/design.md">設計</a> ·
+  <a href="docs/structure.md">構成</a> ·
+  <a href="CHANGELOG.md">変更履歴</a> ·
+  <a href="README.md">English</a> ·
+  <a href="README.zh.md">简体中文</a> ·
+  <strong>日本語</strong>
 </p>
 
-[Go リファレンス](https://pkg.go.dev/github.com/signalridge/aisdk-go) ·
-[クイックスタート](#クイックスタート) ·
-[構造監査](docs/structure.md) ·
-[設計仕様](docs/design.md) ·
-[リリースノート](CHANGELOG.md)
-
-[English](README.md) · [简体中文](README.zh.md) · **日本語**
+<p>
+  <img alt="Go 1.26+" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white">
+  <img alt="Dependencies: none" src="https://img.shields.io/badge/dependencies-0-brightgreen">
+  <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue">
+</p>
 
 </div>
 
-# aisdk-go
+aisdk-go を使うと、Go のバックエンドから OpenAI、Anthropic、Gemini、Ollama、OpenAI 互換サーバーを同じ関数群（`GenerateText`、`StreamText`、`GenerateObject[T]`、`Embed`、`Rerank`）で呼び出し、AI SDK の `useChat` を動かすブラウザへ結果をストリーミングできます。Go 標準ライブラリだけで動き、ベンダー SDK は一切インポートしません。
 
-`aisdk-go` は、OpenAI、Anthropic、Google Gemini、Ollama、OpenAI 互換のクラウド／ローカル推論サーバー、および埋め込み（Embeddings）・リランキング（Rerank）プロバイダを統一的に扱う、外部依存ゼロ・純 Go（`CGO_ENABLED=0`）の AI SDK です。統一 V4 モデルインターフェース（`LanguageModel`、`EmbeddingModel`、`RerankingModel`）を採用し、Go 1.26 の `iter.Seq2` ストリーミング、ジェネリクスによる `GenerateObject[T]` / `StreamObject[T]` 構造化出力、型安全なマルチステップツール実行、そして `x-vercel-ai-ui-message-stream: v1` SSE プロトコルを、`os.Getenv` の暗黙参照なし・標準ライブラリのみで提供します。
+## 特徴
 
-## aisdk-go を使う理由
-
-- **100% Go 標準ライブラリ（`CGO_ENABLED=0`）:** ランタイム・テストともに外部依存ゼロ。`provider/openai` や `provider/anthropic` をインポートしても巨大なサードパーティ SDK ツリーを引き込みません。
-- **明示的設定・暗黙のグローバル状態ゼロ:** ライブラリコード内で `os.Getenv` を一切呼ばず（CI の AST 検査で強制）、`http.DefaultClient` も変更しません。クロスオリジンリダイレクトは既定で拒否し（`WithAllowCrossOriginRedirects` で明示許可可能）、全プロバイダが `WithHTTPClient` と送信前検査フック `WithRequestHook` を備え、SSRF 防止やローカル限定通信ポリシーを確実に適用できます。
-- **Go 1.26 `iter.Seq2` によるリークのないストリーミング:** `StreamText` と `StreamObject[T]` は標準の `for ... range` ループで消費でき、途中の `break` や `context.Context` キャンセル時に基盤の HTTP レスポンスボディを即座にクローズし、goroutine リークを残しません。
-- **堅牢なジェネリック構造化出力:** `GenerateObject[T]` と `StreamObject[T]` はモデルの機能に応じてネイティブ JSON Schema、ツール呼び出しフォールバック、プロンプト JSON モードを自動選択し、コードフェンス除去と構文レベルの JSON 修復（末尾カンマ、シングルクォート、未クォートキー、Python リテラル；途中切れ出力は補完せず拒否）を内蔵します。
-- **Vercel AI SDK UI Message Stream v1 プロトコル互換:** `UIMessage`、`ConvertToModelMessages`、`PipeUIMessageStreamToResponse` により、標準の `net/http` ハンドラから `x-vercel-ai-ui-message-stream: v1` SSE ストリームを直接配信できます。
-- **生成・埋め込み・リランキングを単一設計で統合:** OpenAI（Chat + Responses + Embeddings）、Anthropic、Gemini、Ollama、10 種の OpenAI 互換プリセット、Cohere、Jina、Voyage AI、汎用 `/v1/rerank` サーバーに対応する 9 個の疎結合プロバイダパッケージを提供。
-
-## インストール
-
-```bash
-go get github.com/signalridge/aisdk-go@latest
-```
-
-> [!NOTE]
-> `github.com/signalridge/aisdk-go` がパブリックリポジトリとして公開されるまでは、パブリックな Go モジュールプロキシとチェックサム DB をバイパスするため `GOPRIVATE` を設定し、`github.com/signalridge` への Git SSH または HTTPS 認証を構成してください。
->
-> ```bash
-> export GOPRIVATE=github.com/signalridge/*
-> go get github.com/signalridge/aisdk-go@latest
-> ```
+- **サードパーティモジュールなし。** `go.mod` に `require` はなく、テストも同様です。プロバイダーを import してもベンダー SDK の依存ツリーは入りません。
+- **設定は明示的。** ライブラリのコードは `os.Getenv` を呼ばず（AST テストで強制）、`http.DefaultClient` にも触れません。既定の HTTP クライアントはプロキシ環境変数を読まず、クロスオリジンのリダイレクトを拒否し、ホップをまたぐ際に認証ヘッダーを取り除きます。`WithRequestHook` で、リダイレクトを含む各リクエスト URL にエグレスポリシーを適用できます。検査するのは URL であり解決後の IP ではないため、プライベート帯域を遮断したい場合はカスタム dialer と併用してください。
+- **ストリームの失敗を隠さない。** プロバイダーの終端マーカーなしで終わったストリームは、黙って途中結果を返さずエラーになります。`range` ループを抜けるか context をキャンセルすると HTTP ボディを閉じます。
+- **ツールと構造化出力。** 型付きツール（`NewTool[In, Out]`）は上限付きのマルチステップループで実行されます。`GenerateObject[T]` と `StreamObject[T]` はネイティブ JSON Schema、ツール呼び出し、プロンプトのみの JSON の順に試し、スキーマで検証し、壊れた JSON や途中の JSON にはベストエフォートで修復をかけます。
+- **UI Message Stream v1。** `PipeUIMessageStreamToResponse` は AI SDK 5/6 の `useChat` が使う SSE プロトコルを出力し、既定でアップストリームのエラー文をブラウザに見せません。
+- **プロバイダー。** OpenAI（Chat、Responses、Embeddings）、Anthropic、Gemini、Ollama、10 個の OpenAI 互換プリセット（OpenRouter、vLLM、LM Studio、llama.cpp、DeepSeek、DashScope、Moonshot、Zhipu、SiliconFlow、OpenCode Go）、および Cohere、Jina、Voyage、汎用 `/v1/rerank` サーバーに対応します。詳細は [docs/providers.md](docs/providers.md) を参照してください。
+- **テストしやすい。** `aisdktest` パッケージがモックモデルと再現可能なストリームを提供し、リポジトリには録画済みの VCR カセットと aimock 適合テストも含まれます。
 
 ## クイックスタート
 
-プロバイダへ明示的に認証情報を渡し、`GenerateText` を呼び出します。
+**1. インストール。** リポジトリは現在非公開なので、公開プロキシを使わず Git で認証するよう Go に伝えます。
+
+```sh
+export GOPRIVATE=github.com/signalridge/*
+go get github.com/signalridge/aisdk-go@latest
+```
+
+モジュールにはまだタグがないため、`@latest` は main ブランチに解決されます。Go 1.26 以降が必要です。
+
+**2. テキストを生成する。** 認証情報は明示的に渡します。環境変数は読みません。
 
 ```go
 package main
@@ -78,98 +74,7 @@ func main() {
 }
 ```
 
-API キー不要のオフラインデモサーバー内蔵サンプルを含む実行可能なプログラムは、[`examples/quickstart`](examples/quickstart/main.go) および [`examples/uistream-server`](examples/uistream-server/main.go) に用意されています。
-
-## コア概念
-
-### 明示的な認証注入と送信前フック `RequestHook`
-
-`aisdk-go` は `OPENAI_API_KEY` や `HTTP_PROXY` などの環境変数を暗黙に読み取りません（デフォルトの専用 `*http.Client` は `Transport.Proxy = nil` を設定します。プロキシが必要な場合は `WithHTTPClient` で独自の `*http.Client` を注入してください）。クロスオリジンリダイレクトは既定で拒否され（プロンプト本文や認証情報の外部流出を防止）、プロバイダ単位で `WithAllowCrossOriginRedirects(true)` を指定した場合のみ許可されます（許可時も後続ホップを含めて認証ヘッダを継続的に除去）。アプリケーションの起動層から `WithAPIKey` や動的な `WithTokenSource`、`WithBaseURL` を注入し、さらに `WithRequestHook` によってネットワーク I/O が発生する直前（HTTP リダイレクトの各ホップで 1 回ずつ）にすべての `*http.Request` を検査・拒否できます（オフライン専用モードでの非ローカル宛先遮断など）。
-
-### リークのない `iter.Seq2` ストリーミング
-
-`StreamText` が返す `*StreamTextResult` は `TextStream()`（`iter.Seq2[string, error]`）と全イベントを含む `Parts()`（`iter.Seq2[aisdk.StreamPart, error]`）を提供します。ループを途中で `break` するか `ctx` をキャンセルすると、HTTP ボディが直ちに閉じられます。
-
-```go
-textStream, err := aisdk.StreamText(ctx, p.Chat("gpt-4o"),
-	aisdk.WithPrompt("Summarize structured concurrency in three bullets."),
-)
-if err != nil {
-	log.Fatal(err)
-}
-defer textStream.Close()
-
-for delta, err := range textStream.TextStream() {
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Print(delta)
-}
-```
-
-### ジェネリック構造化出力（`GenerateObject[T]`）と `Registry`
-
-Go 構造体タグ（`json` と `jsonschema`）から JSON Schema を自動生成し、`"provider:model"` 形式でモデルを解決します。
-
-```go
-type Paper struct {
-	Title   string   `json:"title" jsonschema:"description=Paper title"`
-	Authors []string `json:"authors"`
-	Year    int      `json:"year"`
-}
-
-reg := aisdk.NewRegistry(aisdk.WithProvider(p))
-model, err := reg.LanguageModel("openai:gpt-4o")
-if err != nil {
-	log.Fatal(err)
-}
-
-out, err := aisdk.GenerateObject[Paper](ctx, model,
-	aisdk.WithObjectPrompt("Extract metadata for Knuth (1984), Literate Programming."),
-)
-if err != nil {
-	log.Fatal(err)
-}
-fmt.Println(out.Object.Title, out.Object.Year)
-```
-
-> [!NOTE]
-> `GenerateObject[T]` は出力を JSON Schema に対して検証し、トークン上限で途中切れ（`finish=length`）となった応答を `*aisdk.NoObjectGeneratedError` で拒否します。推論モデルでは思考トークンも出力トークン枠を消費するため、`WithObjectMaxOutputTokens` には十分な上限（例: `4096` 以上）を指定してください。
-
-### 型安全なマルチステップツール実行（`NewTool[In, Out]`）
-
-型付き Go 関数をツールとして登録すると、`GenerateText` や `StreamText` が `WithMaxSteps` や `StopCondition`（`IsStepCount` / `StepCountIs`、`HasToolCall`）に従ってマルチステップのツール呼び出しループを自動実行します。
-
-```go
-type WeatherInput struct {
-	City string `json:"city" jsonschema:"description=City name"`
-}
-type WeatherOutput struct {
-	TempC float64 `json:"tempC"`
-}
-
-weatherTool := aisdk.NewTool(
-	"get_weather",
-	"Fetch the current temperature in Celsius.",
-	func(ctx context.Context, in WeatherInput) (WeatherOutput, error) {
-		return WeatherOutput{TempC: 21.5}, nil
-	},
-)
-
-stepRes, err := aisdk.GenerateText(ctx, model,
-	aisdk.WithPrompt("What is the weather in Kyoto?"),
-	aisdk.WithTools(weatherTool),
-	aisdk.WithMaxSteps(4),
-)
-if err != nil {
-	log.Fatal(err)
-}
-fmt.Println(stepRes.Text)
-```
-
-### `net/http` から UI Message Stream v1（`useChat`）を配信する
-
-ブラウザから送信された `UIMessage` 履歴を `ConvertToModelMessages` で変換し、`x-vercel-ai-ui-message-stream: v1` 準拠の SSE ストリームを `http.ResponseWriter` へ直接出力します。
+**3. `useChat` フロントエンドを配信する。** ブラウザの `UIMessage` 履歴をデコードし、モデルをストリーミングして、AI SDK プロトコルをそのまま `http.ResponseWriter` に流します。
 
 ```go
 http.HandleFunc("/api/chat", func(w http.ResponseWriter, r *http.Request) {
@@ -195,205 +100,45 @@ http.HandleFunc("/api/chat", func(w http.ResponseWriter, r *http.Request) {
 })
 ```
 
-## 対応機能マトリクス
+API キー不要のオフラインモードを含む完全なプログラムは [`examples/quickstart`](examples/quickstart/main.go)、[`examples/uistream-server`](examples/uistream-server/main.go)、[`examples/testing-app`](examples/testing-app/assistant_test.go) にあります。
 
-### Vercel AI SDK マッピング表
+## コア概念
 
-| Vercel AI SDK（TypeScript） | `aisdk-go` の対応 API | 備考 |
-| --- | --- | --- |
-| `generateText` | `aisdk.GenerateText(ctx, model, opts...)` | 単発生成およびマルチステップツールループ、リトライ、`Steps`、合算 `TotalUsage`。 |
-| `streamText` | `aisdk.StreamText(ctx, model, opts...)` | `TextStream()` / `Parts()`（`iter.Seq2`）、マルチステップツール、`Result()`。 |
-| `generateObject` / `Output.object()` | `aisdk.GenerateObject[T](ctx, model, opts...)` | `OutputModeAuto`: `NativeSchema` → `ToolCall` → `PromptJSON` + JSON 修復。 |
-| `streamObject` | `aisdk.StreamObject[T](ctx, model, opts...)` | 逐次デコード `Partials()`（`iter.Seq2[*T, error]`）と最終検証 `Object()`。 |
-| `embed` / `embedMany` | `aisdk.Embed` / `aisdk.EmbedMany` | `MaxEmbeddingsPerCall()` に応じた自動バッチ分割と `WithMaxParallelCalls` 並列制御。 |
-| `rerank` | `aisdk.Rerank` / `aisdk.RerankStrings` | ベンダー横断のドキュメント／文字列リランキングと結果インデックス検証。 |
-| `tool({ inputSchema, execute })` | `aisdk.NewTool[In, Out](name, desc, fn)` | 構造体タグからの JSON Schema リフレクションと型安全な JSON デコード。 |
-| `LanguageModelV4` / `EmbeddingModelV4` / `RerankingModelV4` | `spec.LanguageModel` / `spec.EmbeddingModel` / `spec.RerankingModel` | 統一 V4 プロバイダインターフェース（`SpecVersionV4 = "v4"`）、ルート `aisdk` に再エクスポート。 |
-| `stopWhen` / `isStepCount`（`stepCountIs`） / `hasToolCall` | `aisdk.WithStopWhen` / `IsStepCount`（`StepCountIs`） / `HasToolCall` | `WithPrepareStep` と組み合わせ可能なマルチステップ終了条件。 |
-| `wrapLanguageModel` | `aisdk.WrapLanguageModel(model, mw...)` | `DefaultSettingsMiddleware`、`ExtractReasoningMiddleware`、`SimulateStreamingMiddleware`、`ObserveMiddleware` を同梱。 |
-| `createProviderRegistry` | `aisdk.NewRegistry(opts...)` | スレッドセーフな `"provider:model"` 解決（複数コロンを含む Ollama タグ対応）とエイリアス。 |
-| `UIMessage` / `convertToModelMessages` | `aisdk.UIMessage` / `aisdk.ConvertToModelMessages` | テキスト、思考署名、ツール入出力、添付ファイルをターン間で保持。 |
-| `pipeUIMessageStreamToResponse` | `stream.PipeUIMessageStreamToResponse(w, opts...)` | `ToUIMessageStreamHandler`、`PipeTextStreamToResponse`、`NewUIMessageStreamWriter` も提供。 |
-| `generateImage` / `generateSpeech` / `transcribe` | `aisdk.GenerateImage` / `GenerateSpeech` / `Transcribe` | コア呼び出し層と `spec` V4 インターフェースは実装済み（ベンダー実装は今後追加予定）。 |
+- **モデルはインターフェース。** `spec.LanguageModel`、`spec.EmbeddingModel`、`spec.RerankingModel` が V4 のプロバイダーインターフェースです。プロバイダーがこれらを実装し、トップレベル関数が受け取るので、モックをどこにでも差し込めます。
+- **設定構造体ではなくオプション。** 呼び出しは関数オプション（`WithPrompt`、`WithMessages`、`WithTools`、`WithMaxSteps`、`WithStopWhen`、`WithPrepareStep`）で行います。
+- **ストリームは `iter.Seq2`。** `StreamText` は `TextStream()` と `Parts()` を返します。途中で止めても接続が解放されるよう `defer Close()` してください。
+- **レジストリ。** `NewRegistry` は `"provider:model"` 形式の文字列を解決するので、モデル名を設定から渡せます。
+- **ミドルウェア。** `WrapLanguageModel` で、既定設定、推論内容の抽出、ストリーミングのシミュレーション、観測フックを組み合わせられます。
+- **型付きエラー。** 失敗は `ErrRateLimit`、`ErrAuth`、`ErrContextLength` などのセンチネルに対応づけられ、`errors.Is` / `errors.As` で判定できます。
 
-### プロバイダ × 機能マトリクス
+## 他の選択肢との比較
 
-| プロバイダパッケージ | エンドポイント / プリセット | テキスト & ストリーム | ネイティブ JSON Schema | ツール呼び出し | 画像入力 | PDF | 推論 / Thinking | 埋め込み | リランク |
-| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `provider/openai` | Chat Completions（`/v1/chat/completions`）、Responses（`/v1/responses`）、`/v1/embeddings` | 対応 | 対応 | 対応 | 対応 | 対応 | 対応 | 対応 | — |
-| `provider/anthropic` | Messages（`/v1/messages`、Extended Thinking、プロンプトキャッシュ） | 対応 | 対応 | 対応 | 対応 | 対応 | 対応 | — | — |
-| `provider/gemini` | `generateContent`、`streamGenerateContent`、`embedContent`、`batchEmbedContents` | 対応 | 対応 | 対応 | 対応 | 対応 | 対応 | 対応 | — |
-| `provider/ollama` | ネイティブ `/api/chat`（NDJSON）、`/api/embed` | 対応 | 対応 | 対応 | 対応 | — | 対応 | 対応 | — |
-| `provider/openaicompat` | `OpenRouter`、`OpenCodeGo`、`VLLM`、`LMStudio`、`LlamaCpp` | 対応 | 対応 | 対応 | 対応 | OpenRouter | 対応 | 対応 | — |
-| `provider/openaicompat` | `DeepSeek`、`DashScope`、`Moonshot`、`Zhipu`、`SiliconFlow`、カスタム `New` | 対応 | JSON Object / フォールバック | 対応 | プリセットによる | — | 対応 | 対応 | — |
-| `provider/cohere` | `/v2/rerank` | — | — | — | — | — | — | — | 対応 |
-| `provider/jina` | `/v1/rerank`、`/v1/embeddings` | — | — | — | — | — | — | 対応 | 対応 |
-| `provider/voyage` | `/v1/rerank`、`/v1/embeddings` | — | — | — | — | — | — | 対応 | 対応 |
-| `provider/rerankcompat` | 汎用 `/v1/rerank`（`SiliconFlow` BGE/Qwen3、TEI、vLLM） | — | — | — | — | — | — | — | 対応 |
+- **[Vercel AI SDK](https://ai-sdk.dev/)** は TypeScript のオリジナルです。aisdk-go は関数名と UI Message Stream v1 のワイヤ形式を踏襲しているため、`useChat` フロントエンドを Go バックエンドにつなげられます。バインディングではなく独立した実装で、追従するのはコア API のみです。画像・音声・文字起こしはインターフェースとオーケストレーションまでで、ベンダーアダプターはまだありません。
+- **[coder/aisdk-go](https://github.com/coder/aisdk-go)** はより薄いブリッジです。公式の OpenAI、Anthropic、Google の Go SDK のストリームを旧来の AI SDK 4 data stream プロトコルに変換するため、ベンダークライアントとそのエンドポイントをそのまま使えます。aisdk-go はそれらを独自の HTTP プロバイダーに置き換え、テキスト生成、構造化出力、埋め込み、リランク、v1 プロトコルを提供しますが、バッチやファイルなどベンダー固有のエンドポイントは扱いません。
+- **公式ベンダー SDK**（`openai-go`、`anthropic-sdk-go`、`genai`）は各ベンダーの API 全体を、ベンダーごとに別のインターフェースで提供します。本ライブラリが包んでいないエンドポイントが必要なときに使ってください。
 
-### OpenCode Go
+## ステータス
 
-OpenCode Go では、従来の変換ゲートウェイ（`https://opencode.ai/zen/go/v1`、後方互換のため `openaicompat.OpenCodeGo()` の既定 URL として維持）に加えて、`https://opencode.ai/inference/go/<protocol>` 配下のモデル別ネイティブエンドポイントを利用できます。ネイティブエンドポイントの生成リクエストにはすべて `x-opencode-session` ヘッダが必須です（`WithSessionHeader(openaicompat.OpenCodeGoSessionHeader)` または `openaicompat.OpenCodeGoInference()` を指定すると自動付与されます）：
-
-| プロトコル | Base URL | `aisdk-go` プロバイダ | 代表モデル | 備考 |
-| --- | --- | --- | --- | --- |
-| `chat-completions` | `https://opencode.ai/inference/go/openai/v1` | `openaicompat.OpenCodeGoInference(...)` | `glm-5.3`、`kimi-k3`、`deepseek-v4-pro`、`deepseek-v4.1-flash`、`minimax-m3.1-flash` | `x-opencode-session` を自動付与。`minimax-m3.1-flash` はネイティブ `json_schema` 非対応（`OpenCodeGoChatCapabilities` または `OutputModePromptJSON` を使用）。 |
-| `messages` | `https://opencode.ai/inference/go/anthropic/v1` | `provider/anthropic` + `WithSessionHeader("x-opencode-session")` | `claude-haiku-5-5`、`qwen3.8-flash`、`qwen3.8-max`、`qwen4-max`、`minimax-m3` | `claude-haiku-5-5` は Adaptive Thinking（`Thinking{Type: "adaptive", Display: "summarized"}` + `Effort`）を使用し、マルチステップツール呼び出し間で署名付き思考ブロックを保持。`minimax-m3` はネイティブ `structured_output` 非対応（`OutputModePromptJSON` を使用）。 |
-| `responses` | `https://opencode.ai/inference/go/openai/v1` | `provider/openai`（`.Responses`）+ `WithSessionHeader("x-opencode-session")` | `gpt-5.6-luna`、`gpt-6-luna`、`grok-4.7` | 生成、ストリーム、マルチステップツール呼び出し、ネイティブ `json_schema` に対応。 |
-| `generate-content` | `https://opencode.ai/inference/go/google/v1beta` | `provider/gemini` + `WithSessionHeader("x-opencode-session")` | `gemini-4-argon` | `x-goog-api-key` で Go キーを受理し、マルチステップツール呼び出しで `thoughtSignature` を保持。 |
-| レガシーゲートウェイ | `https://opencode.ai/zen/go/v1` | `openaicompat.OpenCodeGo(...)` | 全チャットモデル（変換経由） | 既存利用者の互換性を保つため `openaicompat.OpenCodeGo()` の既定値として維持。 |
-
-組み込みカタログの `openaicompat.LookupOpenCodeGoModel` を使うと、モデルごとのネイティブプロトコルと機能を自動選択できます：
-
-```go
-specInfo, ok := openaicompat.LookupOpenCodeGoModel("claude-haiku-5-5")
-if !ok {
-	log.Fatal("model not found in OpenCode Go catalog")
-}
-switch specInfo.Protocol {
-case openaicompat.OpenCodeGoProtocolMessages:
-	ap := anthropic.New(
-		anthropic.WithBaseURL(specInfo.BaseURL),
-		anthropic.WithAPIKey("your-opencode-go-key"),
-		anthropic.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
-	)
-	res, err := aisdk.GenerateText(ctx, ap.Chat(specInfo.ID),
-		aisdk.WithPrompt("Explain Go iter.Seq2 in one sentence."),
-		aisdk.WithProviderOptions(anthropic.WithProviderOptions(anthropic.CallOptions{
-			Thinking: &anthropic.Thinking{Type: "adaptive", Display: "summarized"},
-			Effort:   "high",
-		})),
-	)
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Println(res.Text)
-case openaicompat.OpenCodeGoProtocolChatCompletions:
-	caps, _ := openaicompat.OpenCodeGoChatCapabilities(specInfo.ID)
-	cp := openaicompat.OpenCodeGoInference(
-		openaicompat.WithAPIKey("your-opencode-go-key"),
-		openaicompat.WithCapabilities(caps),
-	)
-	_, _ = aisdk.GenerateText(ctx, cp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
-case openaicompat.OpenCodeGoProtocolResponses:
-	op := openai.New(
-		openai.WithBaseURL(specInfo.BaseURL),
-		openai.WithAPIKey("your-opencode-go-key"),
-		openai.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
-	)
-	_, _ = aisdk.GenerateText(ctx, op.Responses(specInfo.ID), aisdk.WithPrompt("Hello"))
-case openaicompat.OpenCodeGoProtocolGenerateContent:
-	gp := gemini.New(
-		gemini.WithBaseURL(specInfo.BaseURL),
-		gemini.WithAPIKey("your-opencode-go-key"),
-		gemini.WithSessionHeader(openaicompat.OpenCodeGoSessionHeader),
-	)
-	_, _ = aisdk.GenerateText(ctx, gp.Chat(specInfo.ID), aisdk.WithPrompt("Hello"))
-}
-```
-
-### UI Message Stream v1 プロトコル
-
-`aisdk-go` は Vercel AI SDK の UI Message Stream v1 サーバープロトコル（`x-vercel-ai-ui-message-stream: v1`）互換であり、[`testdata/conformance/verify_uistream.mjs`](testdata/conformance/verify_uistream.mjs) によってスキーマ検証されています。
-
-- **レスポンスヘッダ:** `Content-Type: text/event-stream`、`Cache-Control: no-cache`、`Connection: keep-alive`、`x-vercel-ai-ui-message-stream: v1`、`x-accel-buffering: no`。
-- **対応チャンク種別:** `start`、`start-step`、`text-start` / `text-delta` / `text-end`、`reasoning-start` / `reasoning-delta` / `reasoning-end`、`tool-input-start` / `tool-input-delta` / `tool-input-available` / `tool-input-error`、`tool-output-available` / `tool-output-error`、`source-url` / `source-document`、`file`、`data-*`、`message-metadata`、`finish-step`、`finish`、`abort`、`error`、終端 `data: [DONE]`。
-- **安全なエラーマスキング:** 内部や上流のエラー詳細は既定で `DefaultUIStreamErrorMessage`（`"An error occurred."`）にマスクされ、ブラウザへの内部情報漏洩を防ぎます（`WithUIOnError` でカスタマイズ可能）。
-
-## アプリケーションのテスト
-
-すべての高レベル関数は `spec.LanguageModel`、`spec.EmbeddingModel`、`spec.RerankingModel` インターフェースを受け取るため、外部依存ゼロの [`aisdktest`](aisdktest) パッケージ（Vercel AI SDK の `ai/test` と 1:1 対応）を使って、API キーや HTTP サーバーなしで決定論的な単体テストを実行できます。
-
-- **`aisdktest.MockLanguageModel`:** V4 仕様のモックモデル。呼び出し順の `DoGenerate` / `DoStream` 応答スクリプト（またはコールバック）に加え、並行安全な `DoGenerateCalls()` / `DoStreamCalls()` で渡された `CallOptions` を検証できます。
-- **`aisdktest.MockEmbeddingModel` / `aisdktest.MockRerankingModel`:** 埋め込みとリランキングの応答スクリプトおよび呼び出し引数の記録。
-- **`aisdktest.SimulateStream` / `aisdktest.SimulateSeq`:** 初期遅延・チャンク間遅延（`WithInitialDelay`、`WithChunkDelay`）付きプル型ストリーム。goroutine リークなしで `Close` や context キャンセルに即時応答します。
-- **`aisdktest.MockID` / `aisdktest.MockValues`:** 再現可能なテストアサーションのための決定論的 ID・値ジェネレータ。
-
-```go
-mockModel := aisdktest.NewMockLanguageModel(
-	aisdktest.WithGenerateResults(
-		aisdktest.ToolCallResult(spec.ToolCallPart{
-			ToolCallID: aisdktest.MockID("call-")(),
-			ToolName:   "get_weather",
-			Input:      json.RawMessage(`{"city":"Kyoto"}`),
-		}),
-		aisdktest.TextResult("Kyoto is 21.5C."),
-	),
-	aisdktest.WithStreamText([]string{"Go ", "tests ", "fast."}),
-)
-
-testRes, err := aisdk.GenerateText(ctx, mockModel,
-	aisdk.WithPrompt("What is the weather in Kyoto?"),
-	aisdk.WithTools(weatherTool),
-	aisdk.WithMaxSteps(4),
-)
-if err != nil {
-	log.Fatal(err)
-}
-fmt.Println(testRes.Text, len(mockModel.DoGenerateCalls()))
-```
-
-下流アプリケーションでの完全な単体テスト例は [`examples/testing-app/assistant_test.go`](examples/testing-app/assistant_test.go) を参照してください。
-
-Go の外部依存を増やさずに実サーバー準拠のプロトコル、カオス障害（`Retry-After` 付き 429、500、不正 JSON、ストリーム途中切断）、モデル異常挙動（不正ツール引数、未知ツール、スキーマ違反など）、リクエストジャーナル、生 SSE パススルーを検証するため、[`aimock`](https://github.com/CopilotKit/aimock) を使ったオプトインの準拠テストスイート（`//go:build aimock`、`make test-aimock`）も備えています。
-
-## 他アプローチとの比較と位置づけ
-
-| アプローチ | 外部依存 | 環境変数 / HTTP ポリシー | 特徴とトレードオフ |
-| --- | --- | --- | --- |
-| **`aisdk-go`** | **0**（標準ライブラリのみ） | `os.Getenv` ゼロ、専用 `*http.Client` + `RequestHook` | 統一 V4 モデル／ストリーム／UI Stream インターフェース、ジェネリック `GenerateObject[T]`、埋め込み + 4 種の Rerank パッケージ、厳格な明示的 DI。画像・音声・文字起こしのベンダー実装は今後対応。 |
-| **公式ベンダー Go SDK**（`openai-go`、`anthropic-sdk-go`、`genai`） | 複数モジュールの依存ツリー | 既定で環境変数を参照 | ベンダー固有の全管理 API（バッチ、ファインチューニング等）を網羅するが、ベンダーごとに API が異なり `useChat` UI Stream も非搭載。 |
-| **マルチプロバイダ / エージェントフレームワーク** | 大きな依存グラフ | 環境変数またはフレームワーク管理 | RAG・ベクターストア・テレメトリを統合したフルスタック構成であり、軽量で外部依存ゼロのモデル SDK よりフットプリントが大きい。 |
-
-## 検証指標とランタイム特性
-
-LLM 呼び出しのレイテンシはモデル推論とネットワーク往復に支配されるため、`aisdk-go` では人工的なマイクロベンチマークの代わりに、**依存ゼロのフットプリント、制限されたメモリ使用量、決定論的なストリーム解放**を重視して検証しています（出典: [`docs/report.md`](docs/report.md)）。
-
-- **外部依存数:** ランタイム依存 `0`、テスト依存 `0`（[`go.mod`](go.mod) はモジュール宣言と `go 1.26` のみ）。
-- **ストリーム中断とリソース解放:** `StreamText` / `StreamObject` のループ途中で `break` すると即座に HTTP レスポンスボディを閉じ（`bodyClosed == 1`）、`go test -race` 下で goroutine リーク `0`。
-- **大容量 SSE / NDJSON フレームと型付きストリームエラー:** `bufio.Reader` ベースの行読み取りにより、`bufio.Scanner` の 64 KiB 制限を受けることなく `>100 KiB` のツール引数や Base64 チャンクを処理し（既定上限 `8 MiB`、プロバイダまたは呼び出しごとの `WithMaxStreamLineBytes` / `WithObjectMaxStreamLineBytes` で設定可能）、上限超過・不正ストリーム形式・暗黙 EOF 打ち切りを `ErrInvalidResponse`（`*InvalidResponseError`）として返します。
-- **センチネルエラー分類:** `errors.Is` / `errors.As` により `ErrAPI`、`ErrRateLimit`、`ErrAuth`、`ErrContextLength`、`ErrContentFilter`、`ErrInvalidRequest`、`ErrMissingSession`、`ErrModelNotFound`、`ErrOverloaded`、`ErrNoObjectGenerated`、`ErrSchemaValidation`、`ErrUnsupportedFeature`、`ErrInvalidResponse` を統一的に判定できます。
-- **テストカバレッジ:** 24 個の秘匿化済み VCR カセット、6 環境クロス `CGO_ENABLED=0 go vet`（`darwin`/`linux`/`windows` × `amd64`/`arm64`）、AST 準拠テストにより、全 18 個の `spec/`・`internal/*`・`provider/*` パッケージで **80.3%〜100.0%** のステートメントカバレッジを達成。
+未リリースで 1.0 より前です。git タグはなく、API は変わる可能性があり、リポジトリは非公開で、メンテナーは 1 人です。既知の不足点: 長い `Retry-After` を尊重せず、単純な接続リセットも再試行しません。成功した非ストリーミング応答ボディにサイズ上限がありません。JSON 修復は、文字列の中に Markdown のコードフェンスを含む出力を壊すことがあります。CI は書式チェック、6 つの OS/アーキテクチャでの `go vet`、race 検出付きテスト、aimock スイート、UI ストリーム検証を実行します。モジュールが公開されタグが付くまで、リリースや pkg.go.dev のバッジは掲載しません。
 
 ## ドキュメント
 
-- [Go パッケージリファレンス（`pkg.go.dev`）](https://pkg.go.dev/github.com/signalridge/aisdk-go)
-- [リポジトリ構造・Go エコシステム監査](docs/structure.md)
-- [アーキテクチャ・V4 設計仕様書](docs/design.md)
-- [実装・カバレッジ検証レポート](docs/report.md)
-- [クイックスタート CLI サンプル](examples/quickstart/main.go) · [`useChat` UI Message Stream サーバーサンプル](examples/uistream-server/main.go) · [`aisdktest` アプリテストサンプル](examples/testing-app/assistant_test.go)
-- [コントリビューションガイド](CONTRIBUTING.md) · [変更履歴](CHANGELOG.md)
-
-## バージョニングと安定性
-
-`aisdk-go` は[セマンティック バージョニング（SemVer）](https://semver.org/lang/ja/)と Go モジュールの互換性規約に従います。
-
-- **v1.0 未満（`v0.x`）:** 現在は実運用を通じてプロバイダオプションと V4 インターフェースを固めている `v0.x` フェーズです。Pull Request CI では直近のリリースタグに対して [`gorelease`](https://pkg.go.dev/golang.org/x/exp/cmd/gorelease) を実行します（`v0.x` では警告表示、`v1.0.0` 以降は非互換変更で失敗）。
-- **メジャーバージョン（`v2+`）:** `v1.0.0` 以降に破壊的な公開 API 変更を行う場合は、Go モジュール規約に従いモジュールパス末尾を更新します（`github.com/signalridge/aisdk-go/v2`）。
-- **不変タグと `retract` ポリシー:** 公開済みの `v*` タグを削除・移動することはありません。問題のあるリリースが見つかった場合は、後続のパッチリリースで [`go.mod`](go.mod) に `retract` ディレクティブを追加して撤回します。
+| トピック | リンク |
+|---|---|
+| プロバイダー、機能マトリクス、AI SDK との名称対応 | [docs/providers.md](docs/providers.md) |
+| 設計仕様（V4 インターフェース） | [docs/design.md](docs/design.md) |
+| リポジトリ構成 | [docs/structure.md](docs/structure.md) |
+| 実装レポート | [docs/report.md](docs/report.md) |
+| コントリビュートとリリース手順 | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## コントリビューション
 
-コントリビューションを歓迎します。コミットメッセージおよび PR タイトルには [Conventional Commits](https://www.conventionalcommits.org/)（`feat:`、`fix:`、`perf:`、`refactor:`、`docs:`、`test:` など）を使用し、外部依存ゼロおよび `os.Getenv` 不使用の原則を維持したうえで、提出前に検証スイートを実行してください。
-
-```bash
-make check           # gofmt、CGO_ENABLED=0 go vet、CGO_ENABLED=0 go test
-make test-race       # go test -race -cover ./...
-make test-aimock     # 全プロバイダ横断 aimock 準拠テスト（-tags=aimock）
-make check-cassettes # カセット・フィクスチャに鍵・Cookie・追跡 ID がないことを検証
-make vet-cross       # darwin/linux/windows x amd64/arm64 での CGO_ENABLED=0 go vet
-```
-
-詳細は [`CONTRIBUTING.md`](CONTRIBUTING.md) を参照してください。
+コミットメッセージには [Conventional Commits](https://www.conventionalcommits.org/) を使い、2 つの不変条件を守ってください。サードパーティモジュールを入れないこと、ライブラリのコードで `os.Getenv` を呼ばないことです。変更を送る前に `make check` を実行し、ストリーミングやプロバイダーに触れた場合は `make test-race` と `make test-aimock` も実行してください。詳細は [CONTRIBUTING.md](CONTRIBUTING.md) にあります。
 
 ## 謝辞
 
-公開 API 設計および UI Message Stream v1 プロトコルは、相互運用性のために [Vercel AI SDK](https://ai-sdk.dev/) に準拠しています（プロトコルおよび API 互換性の表明のみであり、`aisdk-go` は独立した Go 実装です）。
+公開 API と UI Message Stream v1 プロトコルは、相互運用のため [Vercel AI SDK](https://ai-sdk.dev/) に従っています（プロトコルと API の互換性のみ。aisdk-go は独立した Go 実装です）。
 
 ## ライセンス
 
-`aisdk-go` は [MIT License](LICENSE-MIT) または [Apache License, Version 2.0](LICENSE-APACHE) のデュアルライセンス（`MIT OR Apache-2.0`）で提供されます。
-
-## リポジトリの状態
-
-アクティブな `v0.x` 開発段階（`go 1.26`、`CGO_ENABLED=0`、外部依存ゼロ）です。すべての変更に対して、CI が Go `1.26.x` および `1.27.x` でフォーマット、6 環境クロス `go vet`、`-race` 単体／リプレイ／準拠テスト、`bun` による UI ストリーム準拠検証、および `gorelease` API 互換性チェックを自動実行します。
+[MIT ライセンス](LICENSE-MIT) または [Apache License 2.0](LICENSE-APACHE) のデュアルライセンスで、どちらか一方を選べます。
