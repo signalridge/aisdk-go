@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/signalridge/aisdk-go/internal/sse"
 )
@@ -117,5 +118,42 @@ func TestSSEScannerSniffsFirstLine(t *testing.T) {
 		if _, err := sc.Next(); !errors.Is(err, sse.ErrInvalidStream) {
 			t.Fatalf("non-SSE %q: expected ErrInvalidStream, got %v", raw, err)
 		}
+	}
+}
+
+func TestSSEScannerLoneCRAndSplitCRLF(t *testing.T) {
+	input := "data: one\r\rdata: two\r\n\r\nevent: x\rdata: three\n\n"
+	for name, r := range map[string]io.Reader{
+		"whole":    strings.NewReader(input),
+		"1-byte":   iotest.OneByteReader(strings.NewReader(input)),
+		"data-err": iotest.DataErrReader(strings.NewReader(input)),
+	} {
+		sc := sse.NewScanner(r)
+		var got []string
+		for {
+			ev, err := sc.Next()
+			if err != nil {
+				if !errors.Is(err, io.EOF) {
+					t.Fatalf("%s: %v", name, err)
+				}
+				break
+			}
+			got = append(got, ev.Event+"|"+ev.Data)
+		}
+		if want := "|one,|two,x|three"; strings.Join(got, ",") != want {
+			t.Fatalf("%s: got %q want %q", name, strings.Join(got, ","), want)
+		}
+	}
+}
+
+func TestSSEScannerStaysFailedAfterError(t *testing.T) {
+	sc := sse.NewScanner(strings.NewReader("<html>not sse</html>\ndata: late\n\n"))
+	_, err := sc.Next()
+	if !errors.Is(err, sse.ErrInvalidStream) {
+		t.Fatalf("first error: %v", err)
+	}
+	ev, err2 := sc.Next()
+	if !errors.Is(err2, sse.ErrInvalidStream) {
+		t.Fatalf("Next after a terminal error must keep returning it, got ev=%+v err=%v", ev, err2)
 	}
 }

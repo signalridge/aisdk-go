@@ -72,8 +72,41 @@ func NewScannerWithLimit(r io.Reader, maxLineBytes int) *Scanner {
 		maxLineBytes = DefaultMaxLineBytes
 	}
 	return &Scanner{
-		br:           bufio.NewReaderSize(r, 16*1024),
+		br:           bufio.NewReaderSize(&eolReader{r: r}, 16*1024),
 		maxLineBytes: maxLineBytes,
+	}
+}
+
+// eolReader normalizes the SSE line terminators CRLF and lone CR to LF so the
+// scanner only has to split on '\n'. A CR at a read boundary is handled with
+// skipLF so a following LF is not turned into an extra blank line.
+type eolReader struct {
+	r      io.Reader
+	skipLF bool
+}
+
+func (e *eolReader) Read(p []byte) (int, error) {
+	for {
+		n, err := e.r.Read(p)
+		w := 0
+		for i := 0; i < n; i++ {
+			c := p[i]
+			if e.skipLF {
+				e.skipLF = false
+				if c == '\n' {
+					continue
+				}
+			}
+			if c == '\r' {
+				c = '\n'
+				e.skipLF = true
+			}
+			p[w] = c
+			w++
+		}
+		if w > 0 || err != nil || n == 0 {
+			return w, err
+		}
 	}
 }
 
@@ -112,6 +145,9 @@ func (s *Scanner) readLine() (string, bool, error) {
 
 // Next reads the next complete SSE Event. Returns (Event{}, io.EOF) cleanly on stream end.
 func (s *Scanner) Next() (Event, error) {
+	if s.err != nil {
+		return Event{}, s.err
+	}
 	var (
 		ev        Event
 		data      []string
