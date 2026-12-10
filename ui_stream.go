@@ -290,6 +290,7 @@ func uiFinishReason(fr spec.FinishReason) string {
 type UIMessageStreamWriter struct {
 	w       io.Writer
 	flusher http.Flusher
+	tap     func(UIMessageChunk) // internal: observes every chunk before it is written
 }
 
 // NewUIMessageStreamWriter creates a writer targeting w (automatically flushing if w is an http.Flusher).
@@ -300,6 +301,9 @@ func NewUIMessageStreamWriter(w io.Writer) *UIMessageStreamWriter {
 
 // WriteChunk encodes chunk as `data: <json>\n\n` and flushes.
 func (sw *UIMessageStreamWriter) WriteChunk(chunk UIMessageChunk) error {
+	if sw.tap != nil {
+		sw.tap(chunk)
+	}
 	b, err := json.Marshal(chunk)
 	if err != nil {
 		return err
@@ -348,6 +352,9 @@ type uiStreamConfig struct {
 	headers         map[string]string
 	onError         func(error) string
 	messageMetadata func(spec.StreamPart) any
+
+	originalMessages []UIMessage
+	onFinish         func(UIFinishEvent)
 }
 
 func defaultUIStreamConfig() uiStreamConfig {
@@ -413,6 +420,24 @@ func WithUIMessageMetadata(fn func(spec.StreamPart) any) UIStreamOption {
 	return func(c *uiStreamConfig) { c.messageMetadata = fn }
 }
 
+// WithUIOriginalMessages supplies the chat history the stream answers. It is used
+// by [WithUIOnFinish]: if the last message is an assistant message the response
+// continues it, otherwise a new assistant message is appended. The slice is never
+// mutated.
+func WithUIOriginalMessages(msgs []UIMessage) UIStreamOption {
+	return func(c *uiStreamConfig) { c.originalMessages = msgs }
+}
+
+// WithUIOnFinish registers a callback that receives the assistant [UIMessage]
+// rebuilt from the streamed chunks once the stream ends, so the backend can
+// persist exactly what the browser saw. It is called exactly once on normal
+// completion, on a model stream error (UIFinishEvent.Err) and when the consumer
+// stops early (UIFinishEvent.IsAborted); in the last case the model stream is
+// stopped and the message holds what was streamed so far.
+func WithUIOnFinish(fn func(UIFinishEvent)) UIStreamOption {
+	return func(c *uiStreamConfig) { c.onFinish = fn }
+}
+
 // PipeUIMessageStreamToResponse writes the UI Message Stream v1 SSE response directly to w.
 func (r *StreamTextResult) PipeUIMessageStreamToResponse(w http.ResponseWriter, opts ...UIStreamOption) error {
 	cfg := defaultUIStreamConfig()
@@ -446,6 +471,17 @@ func (r *StreamTextResult) WriteUIMessageStream(w io.Writer, opts ...UIStreamOpt
 	}
 
 	sw := NewUIMessageStreamWriter(w)
+	if cfg.onFinish == nil {
+		return r.writeUIMessageStream(sw, cfg, nil)
+	}
+	tr := newUIFinishTracker(cfg)
+	sw.tap = tr.acc.Push
+	err := r.writeUIMessageStream(sw, cfg, tr)
+	cfg.onFinish(tr.event(err))
+	return err
+}
+
+func (r *StreamTextResult) writeUIMessageStream(sw *UIMessageStreamWriter, cfg uiStreamConfig, tr *uiFinishTracker) error {
 	if cfg.sendStart {
 		var meta any
 		if cfg.messageMetadata != nil {
@@ -495,6 +531,9 @@ func (r *StreamTextResult) WriteUIMessageStream(w io.Writer, opts ...UIStreamOpt
 
 	for part, streamErr := range r.Parts() {
 		if streamErr != nil {
+			if tr != nil {
+				tr.err = streamErr
+			}
 			if err := closeOpenBlocks(); err != nil {
 				return err
 			}
