@@ -489,3 +489,41 @@ func TestEmbedWire(t *testing.T) {
 		t.Fatalf("unexpected embed result: %+v err=%v", res, err)
 	}
 }
+
+func TestChatStreamToolCallIDStableWhenIDArrivesLate(t *testing.T) {
+	rt := rtFunc(func(r *http.Request) (*http.Response, error) {
+		sse := "data: {\"id\":\"s1\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"c\"}}]}}]}\n\n" +
+			"data: {\"id\":\"s1\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_real\",\"function\":{\"arguments\":\"ity\\\":\\\"x\\\"}\"}}]}}]}\n\n" +
+			"data: {\"id\":\"s1\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n"
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(sse))}, nil
+	})
+	m := openaiwire.NewChatModel(openaiwire.ChatConfig{
+		ProviderName: "openai.chat",
+		ModelID:      "gpt-4o",
+		Client:       httpx.NewClient(httpx.Config{HTTPClient: &http.Client{Transport: rt}, BaseURL: "https://x"}),
+	})
+	sr, err := m.DoStream(context.Background(), spec.CallOptions{Prompt: []spec.Message{spec.UserMessage("hi")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	var final string
+	for p, sErr := range sr.Stream {
+		if sErr != nil {
+			t.Fatal(sErr)
+		}
+		switch p.Type {
+		case spec.StreamPartToolInputStart, spec.StreamPartToolInputDelta, spec.StreamPartToolInputEnd, spec.StreamPartToolCall:
+			ids[p.ToolCallID] = true
+			if p.Type == spec.StreamPartToolCall {
+				final = string(p.ToolInput)
+			}
+		}
+	}
+	if len(ids) != 1 {
+		t.Fatalf("tool call id changed mid-stream: %v", ids)
+	}
+	if final != `{"city":"x"}` {
+		t.Fatalf("final input = %q", final)
+	}
+}

@@ -505,13 +505,45 @@ func (m *ChatModel) DoStream(ctx context.Context, opts spec.CallOptions) (*spec.
 		)
 
 		type pendingTool struct {
-			id        string
-			hasRealID bool
-			name      string
-			argsBuf   strings.Builder
+			id      string
+			name    string
+			argsBuf strings.Builder
+			started bool
+			unsent  []string
 		}
 		toolsByIdx := make(map[int]*pendingTool)
 		var toolOrder []int
+		// emitTool emits tool-input-start (once) and any buffered argument
+		// deltas for pt. It returns false when the consumer stopped.
+		emitTool := func(idx int, pt *pendingTool) bool {
+			if !pt.started {
+				if pt.id == "" {
+					pt.id = fmt.Sprintf("call_%d", idx)
+				}
+				pt.started = true
+				if !yield(spec.StreamPart{
+					Type:       spec.StreamPartToolInputStart,
+					ID:         pt.id,
+					ToolCallID: pt.id,
+					ToolName:   pt.name,
+				}, nil) {
+					return false
+				}
+			}
+			for _, d := range pt.unsent {
+				if !yield(spec.StreamPart{
+					Type:       spec.StreamPartToolInputDelta,
+					ID:         pt.id,
+					ToolCallID: pt.id,
+					ToolName:   pt.name,
+					Delta:      d,
+				}, nil) {
+					return false
+				}
+			}
+			pt.unsent = nil
+			return true
+		}
 
 		for {
 			if err := ctx.Err(); err != nil {
@@ -636,42 +668,24 @@ func (m *ChatModel) DoStream(ctx context.Context, opts spec.CallOptions) (*spec.
 					}
 					pt, exists := toolsByIdx[tc.Index]
 					if !exists {
-						id := tc.ID
-						hasReal := id != ""
-						if id == "" {
-							id = fmt.Sprintf("call_%d", tc.Index)
-						}
-						pt = &pendingTool{id: id, hasRealID: hasReal, name: tc.Function.Name}
+						pt = &pendingTool{name: tc.Function.Name}
 						toolsByIdx[tc.Index] = pt
 						toolOrder = append(toolOrder, tc.Index)
-						if !yield(spec.StreamPart{
-							Type:       spec.StreamPartToolInputStart,
-							ID:         pt.id,
-							ToolCallID: pt.id,
-							ToolName:   pt.name,
-						}, nil) {
-							return
-						}
-					} else {
-						if tc.ID != "" && !pt.hasRealID {
-							pt.id = tc.ID
-							pt.hasRealID = true
-						}
-						if tc.Function.Name != "" && pt.name == "" {
-							pt.name = tc.Function.Name
-						}
+					}
+					if tc.ID != "" && pt.id == "" {
+						pt.id = tc.ID
+					}
+					if tc.Function.Name != "" && pt.name == "" {
+						pt.name = tc.Function.Name
 					}
 					if tc.Function.Arguments != "" {
 						pt.argsBuf.WriteString(tc.Function.Arguments)
-						if !yield(spec.StreamPart{
-							Type:       spec.StreamPartToolInputDelta,
-							ID:         pt.id,
-							ToolCallID: pt.id,
-							ToolName:   pt.name,
-							Delta:      tc.Function.Arguments,
-						}, nil) {
-							return
-						}
+						pt.unsent = append(pt.unsent, tc.Function.Arguments)
+					}
+					// tool-input-start is held back until the provider ID is
+					// known so every later event carries the same ID.
+					if pt.id != "" && !emitTool(tc.Index, pt) {
+						return
 					}
 				}
 			}
@@ -689,6 +703,9 @@ func (m *ChatModel) DoStream(ctx context.Context, opts spec.CallOptions) (*spec.
 		}
 		for _, idx := range toolOrder {
 			pt := toolsByIdx[idx]
+			if !emitTool(idx, pt) {
+				return
+			}
 			if !yield(spec.StreamPart{Type: spec.StreamPartToolInputEnd, ID: pt.id, ToolCallID: pt.id}, nil) {
 				return
 			}
